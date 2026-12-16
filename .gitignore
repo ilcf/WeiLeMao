@@ -1,0 +1,17 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+.kotlin
+
+# 签名文件和密码绝对不能进 git（仓库一旦公开就全泄露了），自己另外备份
+*.jks
+*.keystore
+keystore.properties
+
+# 注意：app/schemas 目录必须提交，不要加到这里

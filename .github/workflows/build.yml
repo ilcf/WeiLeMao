@@ -1,0 +1,90 @@
+# 每次推送到 main 分支，自动编译出签好名的 APK。
+# 编译结果在 GitHub 仓库页面 → Actions → 点进最新一次运行 → 页面底部 Artifacts 下载。
+
+name: 编译 APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:        # 允许在 Actions 页面手动点"Run workflow"
+
+permissions:
+  contents: write           # 需要把自动生成的 Room schema 提交回仓库
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true  # 连续推了好几次，只编最新那次
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v6
+
+      - name: 检查签名 Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::缺少签名 Secrets：SIGNING_KEYSTORE_BASE64 / SIGNING_STORE_PASSWORD / SIGNING_KEY_ALIAS。没有固定签名，每次编出来的 APK 都没法覆盖安装，所以直接停止。去仓库 Settings → Secrets and variables → Actions 里配置。"
+            exit 1
+          fi
+
+      - name: 还原签名文件
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: 安装 Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.6.0'   # 和 gradle/wrapper/gradle-wrapper.properties 里保持一致
+
+      - name: 编译 release APK
+        env:
+          SIGNING_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: gradle :app:assembleRelease --stacktrace
+
+      - name: 整理 APK 文件名
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/weilemao-build${{ github.run_number }}.apk"
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: weilemao-build${{ github.run_number }}
+          path: out/*.apk
+          retention-days: 30
+
+      # Room 编译时会在 app/schemas 生成表结构 JSON，这些文件必须进仓库（以后写 Migration 要对照）。
+      # 有变化时自动提交回来；[skip ci] 防止这次提交又触发一次编译。
+      - name: 提交 Room schema（有变化时）
+        if: github.event_name == 'push'
+        run: |
+          if [ -n "$(git status --porcelain app/schemas)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/schemas
+            git commit -m "自动提交 Room schema [skip ci]"
+            git push
+            echo "::warning::Room schema 有变化，已自动提交到仓库。本地继续改代码之前先执行 git pull。"
+          fi
+
+      - name: 清理签名文件
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
