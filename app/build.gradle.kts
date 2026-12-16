@@ -17,7 +17,14 @@ val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 android {
     namespace = "com.ilcf.weilemao"
-    compileSdk = 37
+
+    // 编译用的 SDK：37.1（Android 17 的季度更新版）。Compose BOM 2026.11.01 要求至少这个版本。
+    // 只影响"编译时能用哪些 API"，不影响 App 能装在哪些手机上（那个看 minSdk）。
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.ilcf.weilemao"
