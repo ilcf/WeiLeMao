@@ -262,6 +262,12 @@ fun AppRoot() {
                 ReportScreen(
                     visitId = route.visitId,
                     onBack = { navController.popBackStack() },
+                    onEditRecord = {
+                        // 报告页换成执行页；改完点「结束上门」又会回到一个新的报告页
+                        navController.navigate(VisitRunRoute(route.visitId)) {
+                            popUpTo<ReportRoute> { inclusive = true }
+                        }
+                    },
                 )
             }
 

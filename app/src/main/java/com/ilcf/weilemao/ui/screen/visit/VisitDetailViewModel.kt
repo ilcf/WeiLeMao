@@ -11,11 +11,13 @@ import com.ilcf.weilemao.data.dao.CatDao
 import com.ilcf.weilemao.data.dao.CatVisitStatusDao
 import com.ilcf.weilemao.data.dao.ChecklistDao
 import com.ilcf.weilemao.data.dao.ClientDao
+import com.ilcf.weilemao.data.dao.PhotoDao
 import com.ilcf.weilemao.data.dao.VisitDao
 import com.ilcf.weilemao.data.entity.Address
 import com.ilcf.weilemao.data.entity.Cat
 import com.ilcf.weilemao.data.entity.ChecklistTemplate
 import com.ilcf.weilemao.data.entity.Client
+import com.ilcf.weilemao.data.entity.Photo
 import com.ilcf.weilemao.data.entity.Visit
 import com.ilcf.weilemao.data.entity.VisitChecklistItem
 import com.ilcf.weilemao.data.entity.VisitStatus
@@ -37,6 +39,8 @@ data class VisitDetailUiState(
     val address: Address? = null,
     val cats: List<Cat> = emptyList(),
     val checklist: List<VisitChecklistItem> = emptyList(),
+    /** 上门时拍的照片（待上门的单没有） */
+    val photos: List<Photo> = emptyList(),
     /** 同一批的所有单（没有批次时为空） */
     val series: List<Visit> = emptyList(),
 ) {
@@ -59,6 +63,7 @@ class VisitDetailViewModel(
     catDao: CatDao,
     statusDao: CatVisitStatusDao,
     checklistDao: ChecklistDao,
+    photoDao: PhotoDao,
     private val visitRepository: VisitRepository,
 ) : ViewModel() {
 
@@ -91,6 +96,9 @@ class VisitDetailViewModel(
                         checklist = items,
                         series = series,
                     )
+                }.combine(photoDao.observeByVisit(visitId)) { state, photos ->
+                    // combine 一次最多方便地合 5 个，照片单独再合一次
+                    state.copy(photos = photos)
                 }
             }
         }

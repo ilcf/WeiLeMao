@@ -84,7 +84,10 @@ class VisitRunRepository(
      */
     suspend fun addPhoto(photo: Photo): Long {
         val time = now()
-        val id = photoDao.insert(photo.copy(createdAt = time, updatedAt = time))
+        // 报告最多放 9 张：已经满了的话，新照片默认不进报告（可以在执行页里手动换）
+        val includedCount = photoDao.getByVisit(photo.visitId).count { it.includeInReport }
+        val include = photo.includeInReport && includedCount < MAX_REPORT_PHOTOS
+        val id = photoDao.insert(photo.copy(includeInReport = include, createdAt = time, updatedAt = time))
         val itemId = photo.checklistItemId
         if (itemId != null) {
             checklistDao.getVisitItems(photo.visitId).firstOrNull { it.id == itemId }?.let { item ->
@@ -96,6 +99,16 @@ class VisitRunRepository(
 
     suspend fun updatePhoto(photo: Photo) {
         photoDao.update(photo.copy(updatedAt = now()))
+    }
+
+    /** 设置这张照片进不进报告。要放进去但已经满 9 张时不改，返回 false */
+    suspend fun setIncludeInReport(photo: Photo, include: Boolean): Boolean {
+        if (include && !photo.includeInReport) {
+            val includedCount = photoDao.getByVisit(photo.visitId).count { it.includeInReport }
+            if (includedCount >= MAX_REPORT_PHOTOS) return false
+        }
+        photoDao.update(photo.copy(includeInReport = include, updatedAt = now()))
+        return true
     }
 
     /** 删照片：数据库记录和文件都删 */
@@ -123,5 +136,10 @@ class VisitRunRepository(
     suspend fun markReportGenerated(visitId: Long) {
         val visit = visitDao.getById(visitId) ?: return
         visitDao.update(visit.copy(reportGeneratedAt = now(), updatedAt = now()))
+    }
+
+    companion object {
+        /** 服务报告里最多放几张照片（九宫格） */
+        const val MAX_REPORT_PHOTOS = 9
     }
 }

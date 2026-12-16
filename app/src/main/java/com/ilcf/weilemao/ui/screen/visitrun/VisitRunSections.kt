@@ -2,7 +2,6 @@
 
 package com.ilcf.weilemao.ui.screen.visitrun
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,17 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import com.ilcf.weilemao.LocalAppContainer
 import com.ilcf.weilemao.data.entity.Address
 import com.ilcf.weilemao.data.entity.Cat
 import com.ilcf.weilemao.data.entity.CatVisitStatus
 import com.ilcf.weilemao.data.entity.DrinkingStatus
 import com.ilcf.weilemao.data.entity.EatingStatus
-import com.ilcf.weilemao.data.entity.Photo
 import com.ilcf.weilemao.data.entity.SeenStatus
 import com.ilcf.weilemao.data.entity.SpiritStatus
 import com.ilcf.weilemao.data.entity.ToiletStatus
@@ -322,38 +316,6 @@ private fun <T> StatusRow(
                     modifier = Modifier.heightIn(min = 40.dp),
                 )
             }
-        }
-    }
-}
-
-/** 照片缩略图，左下角标着是哪只猫 */
-@Composable
-fun VisitPhotoThumb(photo: Photo, catName: String?, onClick: () -> Unit) {
-    val photoStorage = LocalAppContainer.current.photoStorage
-    Box(
-        Modifier
-            .size(104.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-    ) {
-        AsyncImage(
-            model = photoStorage.resolve(photo.filePath),
-            contentDescription = "照片",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(104.dp),
-        )
-        if (catName != null) {
-            Text(
-                text = catName,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(4.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
         }
     }
 }

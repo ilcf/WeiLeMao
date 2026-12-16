@@ -1,8 +1,12 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.ilcf.weilemao.ui.screen.visit
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,9 +54,11 @@ import com.ilcf.weilemao.ui.components.FieldLabel
 import com.ilcf.weilemao.ui.components.HintText
 import com.ilcf.weilemao.ui.components.MapChooserDialog
 import com.ilcf.weilemao.ui.components.MessageDialog
+import com.ilcf.weilemao.ui.components.PhotoViewer
 import com.ilcf.weilemao.ui.components.SectionTitle
 import com.ilcf.weilemao.ui.components.StatusTag
 import com.ilcf.weilemao.ui.components.TimeChoice
+import com.ilcf.weilemao.ui.components.VisitPhotoThumb
 import com.ilcf.weilemao.ui.components.rememberMapNavigationState
 import com.ilcf.weilemao.ui.components.startNavigation
 import com.ilcf.weilemao.util.SystemActions
@@ -79,6 +85,7 @@ fun VisitDetailScreen(
             catDao = container.catDao,
             statusDao = container.catVisitStatusDao,
             checklistDao = container.checklistDao,
+            photoDao = container.photoDao,
             visitRepository = container.visitRepository,
         )
     }
@@ -90,12 +97,14 @@ fun VisitDetailScreen(
     var confirmCancel by remember { mutableStateOf(false) }
     var confirmCancelSeries by remember { mutableStateOf(false) }
     var showChangeSeriesTime by remember { mutableStateOf(false) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(state.loaded, state.visit) {
         if (state.loaded && state.visit == null) onBack()
     }
 
     val visit = state.visit
+    val catNames = state.cats.associate { it.id to it.name }
     val pending = visit?.status == VisitStatus.PENDING
     val hasSeriesActions = visit?.seriesId != null && state.pendingInSeries.isNotEmpty()
 
@@ -310,6 +319,26 @@ fun VisitDetailScreen(
                 Text(visit.note, style = MaterialTheme.typography.bodyLarge)
             }
 
+            // —— 照片 ——（点开看原图和水印）
+            if (state.photos.isNotEmpty()) {
+                val inReport = state.photos.count { it.includeInReport }
+                SectionTitle("照片（${state.photos.size} 张，$inReport 张进报告）")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    state.photos.forEachIndexed { index, photo ->
+                        VisitPhotoThumb(
+                            photo = photo,
+                            catName = photo.catId?.let { catNames[it] },
+                            onClick = { viewerIndex = index },
+                            size = 96.dp,
+                        )
+                    }
+                }
+                HintText("点照片看大图。要删照片、换进报告的照片，点下面「修改上门记录」")
+            }
+
             if (state.series.isNotEmpty()) {
                 SectionTitle("批量排期")
                 val done = state.series.count { it.status == VisitStatus.COMPLETED }
@@ -324,6 +353,15 @@ fun VisitDetailScreen(
     }
 
     MapChooserDialog(mapState)
+
+    viewerIndex?.let { index ->
+        PhotoViewer(
+            photos = state.photos,
+            initialIndex = index,
+            catNames = catNames,
+            onDismiss = { viewerIndex = null },
+        )
+    }
 
     if (confirmCancel) {
         ConfirmDialog(

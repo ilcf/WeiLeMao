@@ -13,20 +13,16 @@ import com.ilcf.weilemao.data.dao.ChecklistDao
 import com.ilcf.weilemao.data.dao.ClientDao
 import com.ilcf.weilemao.data.dao.PhotoDao
 import com.ilcf.weilemao.data.dao.VisitDao
-import com.ilcf.weilemao.data.entity.Photo
 import com.ilcf.weilemao.util.ReportCat
 import com.ilcf.weilemao.util.ReportData
 import com.ilcf.weilemao.util.ReportRenderer
 import com.ilcf.weilemao.util.TimeFormat
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * 报告预览：选照片（最多 9 张）、改总备注、生成长图、分享。
- * 打开时自动生成一次；改了内容后要重新生成（分享时会自动重新生成）。
+ * 报告页：每次打开都按数据库里的最新记录生成一次长图，然后预览、分享。
+ * 这里不改任何内容；要改照片、状态、备注，去「修改上门记录」，改完回来就是新的。
  */
 class ReportViewModel(
     private val visitId: Long,
@@ -41,65 +37,29 @@ class ReportViewModel(
     private val renderer: ReportRenderer,
 ) : ViewModel() {
 
-    val photos: StateFlow<List<Photo>> = photoDao.observeByVisit(visitId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    var note by mutableStateOf("")
+    var generating by mutableStateOf(true)
         private set
-    var loaded by mutableStateOf(false)
-        private set
-    var generating by mutableStateOf(false)
-        private set
-    /** 最近一次生成的长图文件 */
+    /** 生成好的长图文件 */
     var reportFile by mutableStateOf<File?>(null)
-        private set
-    /** 生成之后又改过照片或备注 = 预览不是最新的 */
-    var stale by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
         private set
 
     init {
-        viewModelScope.launch {
-            note = visitDao.getById(visitId)?.note.orEmpty()
-            // 默认选中前 9 张：超过 9 张的，后面的先取消选中
-            val included = photoDao.getByVisit(visitId).filter { it.includeInReport }
-            included.drop(MAX_PHOTOS).forEach { runRepository.updatePhoto(it.copy(includeInReport = false)) }
-            loaded = true
-            generate()
-        }
-    }
-
-    fun togglePhoto(photo: Photo) {
-        val selectedCount = photos.value.count { it.includeInReport }
-        if (!photo.includeInReport && selectedCount >= MAX_PHOTOS) {
-            message = "报告里最多放 $MAX_PHOTOS 张照片，先取消一张再选"
-            return
-        }
-        stale = true
-        viewModelScope.launch { runRepository.updatePhoto(photo.copy(includeInReport = !photo.includeInReport)) }
-    }
-
-    fun updateNote(value: String) {
-        note = value
-        stale = true
+        generate()
     }
 
     fun dismissMessage() {
         message = null
     }
 
-    /** 生成长图；onDone 拿到文件（分享用） */
-    fun generate(onDone: (File) -> Unit = {}) {
-        if (generating) return
+    private fun generate(onDone: (File) -> Unit = {}) {
         generating = true
         viewModelScope.launch {
             try {
-                runRepository.saveNote(visitId, note)
                 val file = renderer.render(buildData())
                 runRepository.markReportGenerated(visitId)
                 reportFile = file
-                stale = false
                 onDone(file)
             } catch (e: Exception) {
                 message = "生成报告失败：${e.message}"
@@ -109,10 +69,11 @@ class ReportViewModel(
         }
     }
 
-    /** 分享：预览是最新的就直接分享，不是就先重新生成 */
+    /** 分享：图在就直接分享；万一被系统清掉了（放在缓存目录），就重新生成一次 */
     fun prepareShare(onReady: (File) -> Unit) {
+        if (generating) return
         val file = reportFile
-        if (file != null && !stale && file.exists()) onReady(file) else generate(onReady)
+        if (file != null && file.exists()) onReady(file) else generate(onReady)
     }
 
     private suspend fun buildData(): ReportData {
@@ -127,7 +88,7 @@ class ReportViewModel(
         val selectedPhotos = photoDao.getByVisit(visitId)
             .filter { it.includeInReport }
             .sortedBy { it.takenAt }
-            .take(MAX_PHOTOS)
+            .take(VisitRunRepository.MAX_REPORT_PHOTOS)
 
         return ReportData(
             visitId = visitId,
@@ -140,12 +101,8 @@ class ReportViewModel(
             },
             checklist = checklistDao.getVisitItems(visitId),
             photoPaths = selectedPhotos.map { it.filePath },
-            note = note.trim(),
+            note = visit.note.trim(),
             servicePerson = settingsRepository.servicePersonName(),
         )
-    }
-
-    companion object {
-        const val MAX_PHOTOS = 9
     }
 }

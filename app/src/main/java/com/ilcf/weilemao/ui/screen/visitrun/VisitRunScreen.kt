@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -52,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ilcf.weilemao.LocalAppContainer
 import com.ilcf.weilemao.R
+import com.ilcf.weilemao.data.VisitRunRepository
 import com.ilcf.weilemao.data.entity.Photo
 import com.ilcf.weilemao.data.entity.VisitStatus
 import com.ilcf.weilemao.ui.components.BackTopBar
@@ -60,6 +62,9 @@ import com.ilcf.weilemao.ui.components.ChoiceChips
 import com.ilcf.weilemao.ui.components.ConfirmDialog
 import com.ilcf.weilemao.ui.components.FieldLabel
 import com.ilcf.weilemao.ui.components.HintText
+import com.ilcf.weilemao.ui.components.PhotoViewer
+import com.ilcf.weilemao.ui.components.ViewerButton
+import com.ilcf.weilemao.ui.components.VisitPhotoThumb
 import com.ilcf.weilemao.ui.components.MapChooserDialog
 import com.ilcf.weilemao.ui.components.MessageDialog
 import com.ilcf.weilemao.ui.components.SectionHeader
@@ -101,7 +106,10 @@ fun VisitRunScreen(
     val mapState = rememberMapNavigationState()
     var menuOpen by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
-    var photoMenuFor by remember { mutableStateOf<Photo?>(null) }
+    // 全屏看图：当前看第几张（null = 没打开）；标记猫的小弹窗
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var tagFor by remember { mutableStateOf<Photo?>(null) }
+    var deleteFor by remember { mutableStateOf<Photo?>(null) }
 
     // 打卡前申请定位权限；不管给不给都照常打卡
     val locationPermission = rememberLauncherForActivityResult(
@@ -276,7 +284,16 @@ fun VisitRunScreen(
             }
 
             // —— 照片 ——
-            item { SectionHeader(title = "照片（${state.photos.size}）") }
+            item {
+                val inReport = state.photos.count { it.includeInReport }
+                SectionHeader(
+                    title = if (state.photos.isEmpty()) {
+                        "照片"
+                    } else {
+                        "照片（${state.photos.size} 张，$inReport 张进报告）"
+                    },
+                )
+            }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -301,15 +318,16 @@ fun VisitRunScreen(
             if (state.photos.isNotEmpty()) {
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(state.photos, key = { it.id }) { photo ->
+                        itemsIndexed(state.photos, key = { _, photo -> photo.id }) { index, photo ->
                             VisitPhotoThumb(
                                 photo = photo,
                                 catName = photo.catId?.let { catNames[it] },
-                                onClick = { photoMenuFor = photo },
+                                onClick = { viewerIndex = index },
                             )
                         }
                     }
                 }
+                item { HintText("点照片看大图，可以标记是哪只猫、设置进不进报告（最多 ${VisitRunRepository.MAX_REPORT_PHOTOS} 张）、删除") }
             }
 
             // —— 本次备注 ——
@@ -367,51 +385,57 @@ fun VisitRunScreen(
         }
     }
 
-    // 点了某张照片：标记是哪只猫 / 删除
-    photoMenuFor?.let { photo ->
-        var confirmDelete by remember(photo.id) { mutableStateOf(false) }
-        if (confirmDelete) {
-            ConfirmDialog(
-                title = "删除这张照片？",
-                text = "删除后不能恢复。",
-                confirmText = "删除",
-                onConfirm = {
-                    viewModel.deletePhoto(photo)
-                    photoMenuFor = null
-                },
-                onDismiss = { confirmDelete = false },
-            )
-        } else {
-            AlertDialog(
-                onDismissRequest = { photoMenuFor = null },
-                title = { Text("这张照片") },
-                text = {
-                    Column {
-                        if (state.cats.isNotEmpty()) {
-                            FieldLabel("拍的是哪只猫")
-                            ChoiceChips(
-                                options = listOf<Long?>(null) + state.cats.map { it.id },
-                                selected = photo.catId,
-                                label = { id -> if (id == null) "不标记" else catNames[id].orEmpty() },
-                                onSelect = { id ->
-                                    viewModel.tagPhoto(photo, id)
-                                    photoMenuFor = null
-                                },
-                            )
-                        }
-                        if (photo.fromGallery) {
-                            HintText("这张是从相册导入的")
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { confirmDelete = true }) {
-                        Text("删除", color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                dismissButton = { TextButton(onClick = { photoMenuFor = null }) { Text("关闭") } },
-            )
-        }
+    // 全屏看图 + 底部操作
+    viewerIndex?.let { index ->
+        PhotoViewer(
+            photos = state.photos,
+            initialIndex = index,
+            catNames = catNames,
+            onDismiss = { viewerIndex = null },
+            actions = { photo ->
+                if (state.cats.isNotEmpty()) {
+                    ViewerButton(text = "标记猫", onClick = { tagFor = photo })
+                }
+                ViewerButton(
+                    text = if (photo.includeInReport) "✓ 进报告" else "不进报告",
+                    onClick = { viewModel.setPhotoInReport(photo, !photo.includeInReport) },
+                )
+                ViewerButton(text = "删除", onClick = { deleteFor = photo }, danger = true)
+            },
+        )
+    }
+
+    // 标记是哪只猫
+    tagFor?.let { photo ->
+        AlertDialog(
+            onDismissRequest = { tagFor = null },
+            title = { Text("拍的是哪只猫") },
+            text = {
+                ChoiceChips(
+                    options = listOf<Long?>(null) + state.cats.map { it.id },
+                    selected = photo.catId,
+                    label = { id -> if (id == null) "不标记" else catNames[id].orEmpty() },
+                    onSelect = { id ->
+                        viewModel.tagPhoto(photo, id)
+                        tagFor = null
+                    },
+                )
+            },
+            confirmButton = { TextButton(onClick = { tagFor = null }) { Text("关闭") } },
+        )
+    }
+
+    deleteFor?.let { photo ->
+        ConfirmDialog(
+            title = "删除这张照片？",
+            text = "删除后不能恢复。",
+            confirmText = "删除",
+            onConfirm = {
+                viewModel.deletePhoto(photo)
+                deleteFor = null
+            },
+            onDismiss = { deleteFor = null },
+        )
     }
 
     viewModel.message?.let { MessageDialog(message = it, onDismiss = viewModel::dismissMessage) }

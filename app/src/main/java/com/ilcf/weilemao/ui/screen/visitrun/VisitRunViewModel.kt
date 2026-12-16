@@ -232,6 +232,14 @@ class VisitRunViewModel(
         viewModelScope.launch { runRepository.updatePhoto(photo.copy(catId = catId)) }
     }
 
+    fun setPhotoInReport(photo: Photo, include: Boolean) {
+        viewModelScope.launch {
+            if (!runRepository.setIncludeInReport(photo, include)) {
+                message = "报告里最多放 ${VisitRunRepository.MAX_REPORT_PHOTOS} 张照片，先把别的照片设成「不进报告」"
+            }
+        }
+    }
+
     fun deletePhoto(photo: Photo) {
         viewModelScope.launch { runRepository.deletePhoto(photo) }
     }
