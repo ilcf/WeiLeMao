@@ -28,10 +28,9 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
-            echo "::error::缺少签名 Secrets：SIGNING_KEYSTORE_BASE64 / SIGNING_STORE_PASSWORD / SIGNING_KEY_ALIAS。没有固定签名，每次编出来的 APK 都没法覆盖安装，所以直接停止。去仓库 Settings → Secrets and variables → Actions 里配置。"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ]; then
+            echo "::error::缺少签名 Secrets：SIGNING_KEYSTORE_BASE64 / SIGNING_STORE_PASSWORD。没有固定签名，每次编出来的 APK 都没法覆盖安装，所以直接停止。去仓库 Settings → Secrets and variables → Actions 里配置。"
             exit 1
           fi
 
@@ -55,7 +54,8 @@ jobs:
         env:
           SIGNING_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          # 别名不是机密，直接写死。放进 Secrets 的话，日志里所有 "weilemao" 都会被打成 ***，没法看
+          SIGNING_KEY_ALIAS: weilemao
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
         run: gradle :app:assembleRelease --stacktrace
 

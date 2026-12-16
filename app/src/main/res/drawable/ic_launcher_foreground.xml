@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    启动图标前景：白色猫头。
+    自适应图标画布 108x108，系统会裁掉外圈，只有中间 66x66 保证可见，所以图案都画在中间。
+    眼睛和鼻子用 evenOdd 挖空（而不是画成橘色），这样安卓 13+ 的"主题图标"（单色）也能看出五官。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 左耳 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M35,52 L37,31 L51,42 Z" />
+
+    <!-- 右耳 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M73,52 L71,31 L57,42 Z" />
+
+    <!-- 脸（挖出两只眼睛和鼻子） -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M33,58 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z
+            M43,56 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z
+            M59,56 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z
+            M51,63 L57,63 L54,66.5 Z" />
+</vector>

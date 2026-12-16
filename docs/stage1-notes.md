@@ -12,12 +12,11 @@
 
 打开 `github-secrets.txt`（单独发给你的，不在压缩包里），照着里面写的，在
 GitHub 仓库 **ilcf/WeiLeMao → Settings → Secrets and variables → Actions → New repository secret**
-依次新建 3 个 Secret：
+新建 2 个 Secret（文件里还写了一个 `SIGNING_KEY_ALIAS`，已经不需要了，建了也没事，可以删掉）：
 
 | Name | 内容 |
 |-|-|
 | `SIGNING_STORE_PASSWORD` | 文件里给的密码 |
-| `SIGNING_KEY_ALIAS` | `weilemao` |
 | `SIGNING_KEYSTORE_BASE64` | 文件里那一整行很长的字符串 |
 
 然后把 `weilemao-release.jks` 和 `github-secrets.txt` **备份两份**（网盘 + U 盘），备份完把下载目录里的删掉。
@@ -98,6 +97,7 @@ git commit -m "阶段 1：项目骨架、Room 数据库、底部导航、自动�
 | 日志关键词 | 原因和处理 |
 |-|-|
 | `缺少签名 Secrets` | 第一节第 1 步没做完，或者 Secret 名字拼错（必须全大写、下划线） |
+| 日志里一些字变成 `***` | GitHub 会把所有 Secret 的值在日志里打码。如果某个 Secret 的值是个常见词，日志里所有出现它的地方都会变星号 |
 | `Keystore was tampered with, or password was incorrect` | `SIGNING_STORE_PASSWORD` 填错了，或 base64 那行没复制完整（首尾不要有空格） |
 | `Plugin [id: ...] was not found` | 某个插件版本在仓库里不存在，发给我改版本号 |
 | 提到 Kotlin 版本冲突 / `Compose compiler ... requires Kotlin` | Kotlin 和插件版本对不上，发给我，别自己乱改 |
