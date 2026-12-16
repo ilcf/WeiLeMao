@@ -17,6 +17,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * 代码里是版本 2，就按顺序执行 MIGRATION_1_2。执行完 Room 还会检查一遍表结构
  * 是否和实体完全一致，不一致直接报错——所以 SQL 要和实体字段严格对应。
  */
+/**
+ * 当前数据库结构版本。改实体时把它 +1（AppDatabase 和备份文件的 version.txt 都用它）。
+ * 版本历史：1 = 阶段 1 初版；2 = 阶段 3，visits 加 templateId
+ */
+const val DATABASE_VERSION = 2
+
 object DatabaseMigrations {
 
     /**

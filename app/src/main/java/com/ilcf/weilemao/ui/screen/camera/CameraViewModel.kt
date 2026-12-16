@@ -61,17 +61,13 @@ class CameraViewModel(
 
     private var clientName = ""
     private var addressLabel = ""
-    private var fullAddress = ""
     private var location: Location? = null
 
     init {
         viewModelScope.launch {
             val visit = visitDao.getById(visitId) ?: return@launch
             clientName = clientDao.getById(visit.clientId)?.name.orEmpty()
-            addressDao.getById(visit.addressId)?.let {
-                addressLabel = it.label
-                fullAddress = it.fullAddress
-            }
+            addressLabel = addressDao.getById(visit.addressId)?.label.orEmpty()
             val catIds = statusDao.getByVisit(visitId).map { it.catId }
             val byId = catDao.getByIds(catIds).associateBy { it.id }
             cats = catIds.mapNotNull { byId[it] }
@@ -113,7 +109,6 @@ class CameraViewModel(
                 timeMillis = time,
                 clientName = clientName,
                 addressLabel = addressLabel,
-                fullAddress = fullAddress,
                 latitude = loc?.latitude,
                 longitude = loc?.longitude,
                 catName = catName,

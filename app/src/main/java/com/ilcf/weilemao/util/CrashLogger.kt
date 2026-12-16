@@ -26,14 +26,20 @@ class CrashLogger(private val context: Context) {
         }
     }
 
+    /** 没闪退、但后台出错了（比如提醒、备份失败）也记一笔，方便排查 */
+    fun log(title: String, throwable: Throwable) {
+        runCatching { write(Thread.currentThread(), throwable, title) }
+    }
+
     fun read(): String? = runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()
 
     fun clear() {
         runCatching { file.delete() }
     }
 
-    private fun write(thread: Thread, throwable: Throwable) {
+    private fun write(thread: Thread, throwable: Throwable, title: String? = null) {
         val text = buildString {
+            if (title != null) appendLine("【没闪退，后台出错】$title")
             appendLine("时间：${TimeFormat.full(System.currentTimeMillis())}")
             appendLine("App 版本：${versionName()}")
             appendLine("手机：${Build.MANUFACTURER} ${Build.MODEL}，Android ${Build.VERSION.RELEASE}（API ${Build.VERSION.SDK_INT}）")

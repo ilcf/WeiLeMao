@@ -99,6 +99,7 @@ fun VisitRunScreen(
             runRepository = container.visitRunRepository,
             photoStorage = container.photoStorage,
             locationHelper = container.locationHelper,
+            notificationHelper = container.notificationHelper,
         )
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -327,7 +328,7 @@ fun VisitRunScreen(
                         }
                     }
                 }
-                item { HintText("点照片看大图，可以标记是哪只猫、设置进不进报告（最多 ${VisitRunRepository.MAX_REPORT_PHOTOS} 张）、删除") }
+                item { HintText("点照片看大图，可以标记是哪只猫、设置进不进报告（最多 ${VisitRunRepository.MAX_REPORT_PHOTOS} 张）、删除；长按大图可以保存到相册或发微信") }
             }
 
             // —— 本次备注 ——

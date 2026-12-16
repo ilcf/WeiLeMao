@@ -36,18 +36,26 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ilcf.weilemao.LocalAppContainer
 import com.ilcf.weilemao.R
+import com.ilcf.weilemao.ui.components.AppTimePickerDialog
+import com.ilcf.weilemao.ui.components.ChoiceChips
 import com.ilcf.weilemao.ui.components.DurationChoice
+import com.ilcf.weilemao.ui.components.PermissionCard
 import com.ilcf.weilemao.util.SystemActions
+import com.ilcf.weilemao.util.TimeFormat
 
 /** 设置页 */
 @Composable
-fun SettingsScreen(onOpenTemplates: () -> Unit) {
+fun SettingsScreen(onOpenTemplates: () -> Unit, onOpenBackup: () -> Unit) {
     val container = LocalAppContainer.current
     val viewModel: SettingsViewModel = viewModel {
         SettingsViewModel(container.checklistDao, container.settingsRepository, container.crashLogger)
     }
     val templateCount by viewModel.templateCount.collectAsStateWithLifecycle()
     val defaultDuration by viewModel.defaultDuration.collectAsStateWithLifecycle()
+    val remindMinutes by viewModel.remindMinutes.collectAsStateWithLifecycle()
+    val summaryTime by viewModel.summaryTime.collectAsStateWithLifecycle()
+    val lastBackupAt by viewModel.lastBackupAt.collectAsStateWithLifecycle()
+    var showSummaryPicker by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var showCrashLog by remember { mutableStateOf(false) }
 
@@ -60,6 +68,61 @@ fun SettingsScreen(onOpenTemplates: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            PermissionCard()
+
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("上门前提醒", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "每张单开始前多久弹提醒",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ChoiceChips(
+                        options = (listOf(15, 30, 60, 90, 120) + remindMinutes).distinct().sorted(),
+                        selected = remindMinutes,
+                        label = { "提前 ${TimeFormat.duration(it)}" },
+                        onSelect = viewModel::setRemindMinutes,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+
+                    Text(
+                        "每晚汇总",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "每天 ${TimeFormat.time(summaryTime)} 告诉你明天有几单（没安排也会说）",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { showSummaryPicker = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("修改")
+                        }
+                    }
+                }
+            }
+
+            Card(onClick = onOpenBackup, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .heightIn(min = 40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("备份与恢复", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = lastBackupAt?.let { "上次备份：${TimeFormat.full(it)}" } ?: "还没备份过",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+                }
+            }
+
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("服务人称呼", style = MaterialTheme.typography.titleMedium)
@@ -152,13 +215,18 @@ fun SettingsScreen(onOpenTemplates: () -> Unit) {
                     }
                 }
             }
-
-            Text(
-                text = "提醒、备份与恢复等设置会在阶段 5 加入。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
+    }
+
+    if (showSummaryPicker) {
+        AppTimePickerDialog(
+            initial = summaryTime,
+            onConfirm = {
+                viewModel.setSummaryTime(it)
+                showSummaryPicker = false
+            },
+            onDismiss = { showSummaryPicker = false },
+        )
     }
 
     val log = viewModel.crashLog

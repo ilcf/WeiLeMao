@@ -10,16 +10,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /** 灰色提示文字，如"还没有地址" */
 @Composable
-fun HintText(text: String, modifier: Modifier = Modifier, center: Boolean = false) {
+fun HintText(
+    text: String,
+    modifier: Modifier = Modifier,
+    center: Boolean = false,
+    color: Color = Color.Unspecified,
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (color == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else color,
         textAlign = if (center) TextAlign.Center else TextAlign.Start,
         modifier = modifier
             .fillMaxWidth()

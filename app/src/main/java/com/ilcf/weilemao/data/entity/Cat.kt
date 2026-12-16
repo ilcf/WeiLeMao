@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * 猫咪档案。不再服务的猫把 isActive 设为 false（停用），不删除。
@@ -30,6 +31,7 @@ import androidx.room.PrimaryKey
     ],
     indices = [Index("clientId"), Index("addressId")],
 )
+@Serializable
 data class Cat(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val clientId: Long,

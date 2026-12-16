@@ -8,6 +8,10 @@ import com.ilcf.weilemao.data.SettingsRepository
 import com.ilcf.weilemao.data.TemplateRepository
 import com.ilcf.weilemao.data.VisitRepository
 import com.ilcf.weilemao.data.VisitRunRepository
+import com.ilcf.weilemao.data.BackupManager
+import com.ilcf.weilemao.data.CsvExporter
+import com.ilcf.weilemao.reminder.NotificationHelper
+import com.ilcf.weilemao.reminder.ReminderScheduler
 import com.ilcf.weilemao.util.LocationHelper
 import com.ilcf.weilemao.util.ReportRenderer
 import com.ilcf.weilemao.data.dao.AddressDao
@@ -26,7 +30,7 @@ import com.ilcf.weilemao.util.PhotoStorage
  *
  * "依赖注入"说白了就是：数据库这种重量级对象全 App 只建一个，
  * 谁要用就从这里拿，而不是各自 new 一个。
- * 以后加了提醒调度器、备份工具，也都放在这里。
+ * 提醒调度器、备份工具也都放在这里。
  */
 class AppContainer(context: Context) {
 
@@ -55,6 +59,12 @@ class AppContainer(context: Context) {
 
     val locationHelper: LocationHelper = LocationHelper(appContext)
     val reportRenderer: ReportRenderer = ReportRenderer(appContext, photoStorage)
+
+    // —— 阶段 5：提醒、备份 ——
+    val notificationHelper: NotificationHelper = NotificationHelper(appContext)
+    val reminderScheduler: ReminderScheduler by lazy { ReminderScheduler(appContext, visitDao, settingsRepository) }
+    val backupManager: BackupManager by lazy { BackupManager(appContext, database, photoStorage, settingsRepository) }
+    val csvExporter: CsvExporter by lazy { CsvExporter(database) }
 }
 
 /**

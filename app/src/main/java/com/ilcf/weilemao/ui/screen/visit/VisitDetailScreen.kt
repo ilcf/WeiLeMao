@@ -336,7 +336,7 @@ fun VisitDetailScreen(
                         )
                     }
                 }
-                HintText("点照片看大图。要删照片、换进报告的照片，点下面「修改上门记录」")
+                HintText("点照片看大图，长按大图可以保存到相册或发微信。要删照片、换进报告的照片，点下面「修改上门记录」")
             }
 
             if (state.series.isNotEmpty()) {

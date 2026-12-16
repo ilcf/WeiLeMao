@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * 上门单（核心表，类似工单）。
@@ -39,6 +40,7 @@ import androidx.room.PrimaryKey
         Index("status"),
     ],
 )
+@Serializable
 data class Visit(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val clientId: Long,

@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * 猫咪档案照片（认猫用），和上门拍的 Photo 分开存。
@@ -21,6 +22,7 @@ import androidx.room.PrimaryKey
     ],
     indices = [Index("catId")],
 )
+@Serializable
 data class CatPhoto(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val catId: Long,

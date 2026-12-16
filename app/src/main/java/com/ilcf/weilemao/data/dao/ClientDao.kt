@@ -74,4 +74,8 @@ interface ClientDao {
         """,
     )
     fun observeListItems(keyword: String, includeArchived: Boolean): Flow<List<ClientListItem>>
+
+    /** 一共几个客户（今日页判断"有没有数据需要备份"） */
+    @Query("SELECT COUNT(*) FROM clients")
+    fun observeCount(): Flow<Int>
 }

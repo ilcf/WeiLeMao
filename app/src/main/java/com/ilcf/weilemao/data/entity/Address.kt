@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * 地址。一个客户可以有多个地址（自己家、爸妈家），猫挂在具体地址下。
@@ -22,6 +23,7 @@ import androidx.room.PrimaryKey
     ],
     indices = [Index("clientId")],
 )
+@Serializable
 data class Address(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val clientId: Long,

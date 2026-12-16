@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -23,13 +24,20 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import android.content.Context
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.ilcf.weilemao.LocalAppContainer
 import com.ilcf.weilemao.R
 import com.ilcf.weilemao.ui.screen.address.AddressEditScreen
+import com.ilcf.weilemao.ui.screen.backup.BackupScreen
+import com.ilcf.weilemao.util.PermissionStatus
 import com.ilcf.weilemao.ui.screen.camera.WatermarkCameraScreen
 import com.ilcf.weilemao.ui.screen.report.ReportScreen
 import com.ilcf.weilemao.ui.screen.visitrun.VisitRunScreen
@@ -62,7 +70,10 @@ private val topLevelDestinations = listOf(
 
 /** App 的根界面：底部导航栏 + 页面容器（NavHost） */
 @Composable
-fun AppRoot() {
+fun AppRoot(
+    openVisitId: Long? = null,
+    onOpenVisitHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -74,8 +85,48 @@ fun AppRoot() {
     LaunchedEffect(Unit) {
         if (!resumeChecked) {
             resumeChecked = true
-            container.visitDao.getInProgress()?.let { navController.navigate(VisitRunRoute(it.id)) }
+            // 从提醒通知点进来的，优先去通知那张单，不自动跳执行页
+            if (openVisitId == null) {
+                container.visitDao.getInProgress()?.let { navController.navigate(VisitRunRoute(it.id)) }
+            }
         }
+    }
+
+    // 第一次打开 App：如果提醒相关的设置没开好，弹一次引导（只弹一次，之后在设置页和今日页提示条里看）
+    val context = LocalContext.current
+    var showPermissionGuide by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_GUIDE_SHOWN, false)) {
+            prefs.edit().putBoolean(KEY_GUIDE_SHOWN, true).apply()
+            if (!PermissionStatus.check(context).allGood) showPermissionGuide = true
+        }
+    }
+    if (showPermissionGuide) {
+        AlertDialog(
+            onDismissRequest = { showPermissionGuide = false },
+            title = { Text("先把提醒设置好") },
+            text = {
+                Text(
+                    "喂了猫会在每次上门前、每天晚上提醒你。\n\n" +
+                        "要让提醒在锁屏时也准时弹出，需要打开通知、允许后台运行。花一分钟设置一下？",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showPermissionGuide = false
+                    navController.navigateToTab(SettingsRoute)
+                }) { Text("去设置") }
+            },
+            dismissButton = { TextButton(onClick = { showPermissionGuide = false }) { Text("以后再说") } },
+        )
+    }
+
+    // 点了上门提醒通知：打开那张单的详情
+    LaunchedEffect(openVisitId) {
+        val id = openVisitId ?: return@LaunchedEffect
+        navController.navigate(VisitDetailRoute(id)) { launchSingleTop = true }
+        onOpenVisitHandled()
     }
 
     // 只在四个 tab 页显示底部导航栏；进入详情页、编辑页时隐藏，留出更多空间
@@ -92,17 +143,7 @@ fun AppRoot() {
 
                         NavigationBarItem(
                             selected = selected,
-                            onClick = {
-                                navController.navigate(destination.route) {
-                                    // 切 tab 时不无限叠加页面：回到起始页那一层，
-                                    // 并保存/恢复每个 tab 自己的状态（比如滚动位置）
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navController.navigateToTab(destination.route) },
                             icon = {
                                 Icon(
                                     painter = painterResource(destination.iconRes),
@@ -130,6 +171,8 @@ fun AppRoot() {
                     onOpenVisit = { id -> navController.navigate(VisitDetailRoute(id)) },
                     onStartVisit = { id -> navController.navigate(VisitRunRoute(id)) },
                     onNewVisit = { navController.navigate(VisitEditRoute()) },
+                    onOpenSettings = { navController.navigateToTab(SettingsRoute) },
+                    onOpenBackup = { navController.navigate(BackupRoute) },
                 )
             }
             composable<CalendarRoute> {
@@ -140,7 +183,14 @@ fun AppRoot() {
                 )
             }
             composable<SettingsRoute> {
-                SettingsScreen(onOpenTemplates = { navController.navigate(TemplateListRoute) })
+                SettingsScreen(
+                    onOpenTemplates = { navController.navigate(TemplateListRoute) },
+                    onOpenBackup = { navController.navigate(BackupRoute) },
+                )
+            }
+
+            composable<BackupRoute> {
+                BackupScreen(onBack = { navController.popBackStack() })
             }
 
             composable<ClientsRoute> {
@@ -320,3 +370,18 @@ fun AppRoot() {
         }
     }
 }
+
+/**
+ * 切到底部的某个 tab：不无限叠加页面，回到起始页那一层，
+ * 并保存/恢复每个 tab 自己的状态（比如滚动位置）。
+ */
+private fun NavController.navigateToTab(route: Any) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+private const val UI_PREFS = "ui"
+private const val KEY_GUIDE_SHOWN = "permission_guide_shown"

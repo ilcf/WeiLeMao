@@ -88,3 +88,9 @@ data object TemplateListRoute
 /** templateId = 0 → 新建模板 */
 @Serializable
 data class TemplateEditRoute(val templateId: Long = 0L)
+
+// —— 阶段 5 ——
+
+/** 备份与恢复、导出 CSV */
+@Serializable
+data object BackupRoute

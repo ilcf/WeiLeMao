@@ -12,6 +12,7 @@ import com.ilcf.weilemao.data.dao.ChecklistDao
 import com.ilcf.weilemao.data.dao.ClientDao
 import com.ilcf.weilemao.data.dao.PhotoDao
 import com.ilcf.weilemao.data.dao.SettingDao
+import com.ilcf.weilemao.data.dao.BackupDao
 import com.ilcf.weilemao.data.dao.VisitDao
 import com.ilcf.weilemao.data.entity.Address
 import com.ilcf.weilemao.data.entity.AppSetting
@@ -45,8 +46,8 @@ import com.ilcf.weilemao.data.entity.VisitChecklistItem
         CatVisitStatus::class,
         AppSetting::class,
     ],
-    // 版本历史：1 = 阶段 1 初版；2 = 阶段 3，visits 加 templateId
-    version = 2,
+    // 版本号定义在 DatabaseMigrations.kt 的 DATABASE_VERSION，版本历史也写在那里
+    version = DATABASE_VERSION,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -60,6 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun checklistDao(): ChecklistDao
     abstract fun photoDao(): PhotoDao
     abstract fun settingDao(): SettingDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val DATABASE_NAME = "weilemao.db"

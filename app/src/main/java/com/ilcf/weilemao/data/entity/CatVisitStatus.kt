@@ -3,6 +3,7 @@ package com.ilcf.weilemao.data.entity
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import kotlinx.serialization.Serializable
 
 /**
  * 某只猫在某次上门时的状态。
@@ -31,6 +32,7 @@ import androidx.room.Index
     ],
     indices = [Index("catId")],
 )
+@Serializable
 data class CatVisitStatus(
     val visitId: Long,
     val catId: Long,

@@ -1,7 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- FileProvider 允许分享出去的目录：只有缓存目录下的 reports/（报告长图） -->
+<!--
+    FileProvider 允许分享出去的目录（别的 App 只能拿到这些目录下、我们主动分享的那个文件）：
+    - reports/：报告长图（缓存目录）
+    - visit_photos/：上门照片（看原图时长按分享）
+    - exports/：备份 zip、CSV 导出（缓存目录）
+    - auto_backups/：恢复前的自动备份（万一恢复错了，可以把它发出去保存）
+-->
 <paths>
     <cache-path
         name="reports"
         path="reports/" />
+    <cache-path
+        name="exports"
+        path="exports/" />
+    <files-path
+        name="visit_photos"
+        path="visit_photos/" />
+    <files-path
+        name="auto_backups"
+        path="auto_backups/" />
 </paths>

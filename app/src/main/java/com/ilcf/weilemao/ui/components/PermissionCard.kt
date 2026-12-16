@@ -1,0 +1,179 @@
+package com.ilcf.weilemao.ui.components
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.ilcf.weilemao.LocalAppContainer
+import com.ilcf.weilemao.util.PermissionStatus
+import com.ilcf.weilemao.util.SystemActions
+
+/**
+ * 设置页顶部：提醒能不能准时弹出，一项项检查，没开的给按钮直接跳过去开。
+ * 从系统设置改完回来（页面重新可见）会自动重新检查。
+ */
+@Composable
+fun PermissionCard() {
+    val context = LocalContext.current
+    val container = LocalAppContainer.current
+    var status by remember { mutableStateOf(PermissionStatus.check(context)) }
+    var showVendorHelp by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { status = PermissionStatus.check(context) }
+
+    // 安卓 13 起先弹系统的"允许发送通知吗"；用户拒绝过的，系统不再弹，就直接去设置页
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        status = PermissionStatus.check(context)
+        if (!granted) PermissionStatus.openNotificationSettings(context)
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = if (status.allGood) {
+            CardDefaults.cardColors()
+        } else {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+        },
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                if (status.allGood) "提醒设置 ✓ 都开好了" else "提醒设置：还有没开的",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            PermissionRow(
+                title = "通知",
+                ok = status.notifications,
+                explain = "不开的话上门提醒、每晚汇总都弹不出来",
+                actionText = "开启",
+                onAction = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        PermissionStatus.openNotificationSettings(context)
+                    }
+                },
+            )
+            PermissionRow(
+                title = "精确闹钟",
+                ok = status.exactAlarm,
+                explain = "不开的话提醒可能晚十几分钟",
+                actionText = "开启",
+                onAction = { PermissionStatus.openExactAlarmSettings(context) },
+            )
+            PermissionRow(
+                title = "电池优化：不限制",
+                ok = status.batteryUnrestricted,
+                explain = "不设的话手机省电时会把 App 关掉，提醒可能不响",
+                actionText = "设置",
+                onAction = { PermissionStatus.requestIgnoreBatteryOptimization(context) },
+            )
+
+            Text(
+                "国产手机还有自己的「自启动」「后台运行」开关，App 没法替你打开，需要手动设一次。",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { showVendorHelp = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) { Text("怎么设？") }
+                OutlinedButton(
+                    onClick = {
+                        container.reminderScheduler.scheduleTest()
+                        SystemActions.toast(context, "1 分钟后会弹一条测试提醒，现在可以锁屏等着")
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) { Text("测试提醒") }
+            }
+        }
+    }
+
+    if (showVendorHelp) {
+        AlertDialog(
+            onDismissRequest = { showVendorHelp = false },
+            title = { Text("手动打开后台权限") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("点下面「打开应用详情」，然后按手机品牌找：", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "一加 / OPPO（ColorOS）：\n耗电管理 → 打开「允许完全后台行为」「允许自启动」",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "小米 / 红米（HyperOS / MIUI）：\n省电策略 → 无限制；自启动 → 打开",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "另外在最近任务里把喂了猫「锁定」（下拉或长按卡片，出现小锁），一键清理时就不会被关掉。",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "设完点「测试提醒」，锁屏等 1 分钟，能弹出来就说明好了。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showVendorHelp = false
+                    PermissionStatus.openAppDetails(context)
+                }) { Text("打开应用详情") }
+            },
+            dismissButton = { TextButton(onClick = { showVendorHelp = false }) { Text("关闭") } },
+        )
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    title: String,
+    ok: Boolean,
+    explain: String,
+    actionText: String,
+    onAction: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = (if (ok) "✓ " else "✗ ") + title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+            if (!ok) Text(explain, style = MaterialTheme.typography.bodySmall)
+        }
+        if (!ok) {
+            FilledTonalButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(actionText) }
+        }
+    }
+}

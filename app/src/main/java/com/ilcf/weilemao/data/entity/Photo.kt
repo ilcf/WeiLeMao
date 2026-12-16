@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /** 上门时拍的照片（已经画好水印）。 */
 @Entity(
@@ -30,6 +31,7 @@ import androidx.room.PrimaryKey
     ],
     indices = [Index("visitId"), Index("checklistItemId"), Index("catId")],
 )
+@Serializable
 data class Photo(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val visitId: Long,

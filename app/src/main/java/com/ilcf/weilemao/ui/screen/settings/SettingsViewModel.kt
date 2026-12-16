@@ -13,10 +13,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalTime
 
 /**
  * 设置页的 ViewModel。
- * 阶段 3：默认上门时长、模板管理入口、数据库状态、闪退记录。
+ * 提醒权限、提醒时间、服务人称呼、默认上门时长、模板、备份入口、闪退记录。
  */
 class SettingsViewModel(
     checklistDao: ChecklistDao,
@@ -31,6 +32,15 @@ class SettingsViewModel(
 
     val defaultDuration: StateFlow<Int> = settingsRepository.observeDefaultVisitDuration()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsRepository.DEFAULT_VISIT_DURATION)
+
+    val remindMinutes: StateFlow<Int> = settingsRepository.observeRemindMinutesBefore()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsRepository.DEFAULT_REMIND_MINUTES)
+
+    val summaryTime: StateFlow<LocalTime> = settingsRepository.observeNightlySummaryTime()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsRepository.DEFAULT_SUMMARY_TIME)
+
+    val lastBackupAt: StateFlow<Long?> = settingsRepository.observeLastBackupAt()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** 最近一次闪退的记录，null = 没闪退过 */
     var crashLog by mutableStateOf(crashLogger.read())
@@ -51,6 +61,15 @@ class SettingsViewModel(
 
     fun setDefaultDuration(minutes: Int) {
         viewModelScope.launch { settingsRepository.setDefaultVisitDuration(minutes) }
+    }
+
+    // 改了提前量、汇总时间，提醒调度器会自动发现并重排，这里只管写库
+    fun setRemindMinutes(minutes: Int) {
+        viewModelScope.launch { settingsRepository.setRemindMinutesBefore(minutes) }
+    }
+
+    fun setSummaryTime(time: LocalTime) {
+        viewModelScope.launch { settingsRepository.setNightlySummaryTime(time) }
     }
 
     fun clearCrashLog() {

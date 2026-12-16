@@ -25,11 +25,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ilcf.weilemao.LocalAppContainer
@@ -37,10 +42,12 @@ import com.ilcf.weilemao.R
 import com.ilcf.weilemao.data.entity.VisitStatus
 import com.ilcf.weilemao.ui.components.HintText
 import com.ilcf.weilemao.ui.components.MapChooserDialog
+import com.ilcf.weilemao.ui.components.NoticeBanner
 import com.ilcf.weilemao.ui.components.VisitCard
 import com.ilcf.weilemao.ui.components.rememberMapNavigationState
 import com.ilcf.weilemao.ui.components.startNavigation
 import com.ilcf.weilemao.util.ConflictDetector
+import com.ilcf.weilemao.util.PermissionStatus
 import com.ilcf.weilemao.util.TimeFormat
 import kotlinx.coroutines.launch
 
@@ -50,13 +57,23 @@ fun TodayScreen(
     onOpenVisit: (Long) -> Unit,
     onStartVisit: (Long) -> Unit,
     onNewVisit: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenBackup: () -> Unit,
 ) {
     val container = LocalAppContainer.current
-    val viewModel: TodayViewModel = viewModel { TodayViewModel(container.visitDao, container.addressDao) }
+    val viewModel: TodayViewModel = viewModel {
+        TodayViewModel(container.visitDao, container.addressDao, container.clientDao, container.settingsRepository)
+    }
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val keysToReturn by viewModel.keysToReturn.collectAsStateWithLifecycle()
+    val backupHint by viewModel.backupHint.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mapState = rememberMapNavigationState()
+
+    // 每次回到这个页面（比如从系统设置里改完权限回来）都重新查一下权限
+    var permissions by remember { mutableStateOf(PermissionStatus.check(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permissions = PermissionStatus.check(context) }
 
     Scaffold(
         topBar = {
@@ -93,6 +110,30 @@ fun TodayScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // —— 顶部提示条 ——
+            if (!permissions.remindersReady) {
+                item {
+                    NoticeBanner(
+                        text = if (!permissions.notifications) "通知没打开，上门提醒弹不出来" else "精确闹钟没打开，提醒可能会晚",
+                        actionText = "去设置",
+                        onAction = onOpenSettings,
+                        warning = true,
+                    )
+                }
+            }
+            items(keysToReturn, key = { "key-${it.addressId}" }) { key ->
+                NoticeBanner(
+                    text = "记得归还 ${key.clientName}（${key.addressLabel}）的钥匙",
+                    actionText = "已归还",
+                    onAction = { viewModel.markKeyReturned(key.addressId) },
+                )
+            }
+            backupHint?.let { hint ->
+                item {
+                    NoticeBanner(text = "$hint，该备份了", actionText = "去备份", onAction = onOpenBackup)
+                }
+            }
+
             item {
                 Column(Modifier.padding(bottom = 8.dp)) {
                     Text(

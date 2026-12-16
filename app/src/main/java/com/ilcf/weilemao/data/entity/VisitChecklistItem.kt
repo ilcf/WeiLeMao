@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * 上门单上的检查项。建单时从模板复制过来，之后可以单独改，不影响模板。
@@ -26,6 +27,7 @@ import androidx.room.PrimaryKey
     ],
     indices = [Index("visitId"), Index("catId")],
 )
+@Serializable
 data class VisitChecklistItem(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val visitId: Long,

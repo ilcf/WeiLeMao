@@ -4,9 +4,11 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /** 检查清单模板，比如"标准""喂药"。 */
 @Entity(tableName = "checklist_templates")
+@Serializable
 data class ChecklistTemplate(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -32,6 +34,7 @@ data class ChecklistTemplate(
     ],
     indices = [Index("templateId")],
 )
+@Serializable
 data class ChecklistTemplateItem(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val templateId: Long,

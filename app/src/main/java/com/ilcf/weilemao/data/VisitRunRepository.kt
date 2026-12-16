@@ -2,10 +2,14 @@ package com.ilcf.weilemao.data
 
 import android.location.Location
 import com.ilcf.weilemao.data.entity.CatVisitStatus
+import com.ilcf.weilemao.data.entity.KeyStatus
 import com.ilcf.weilemao.data.entity.Photo
 import com.ilcf.weilemao.data.entity.VisitChecklistItem
 import com.ilcf.weilemao.data.entity.VisitStatus
 import com.ilcf.weilemao.util.PhotoStorage
+
+/** 这个地址的最后一张单结束了、钥匙还在手上：提醒还钥匙 */
+data class KeyReturnHint(val addressId: Long, val clientName: String, val addressLabel: String)
 
 /**
  * 上门执行流程的写操作。原则：每点一下就立刻写数据库，不依赖"保存"按钮。
@@ -19,6 +23,8 @@ class VisitRunRepository(
     private val checklistDao = database.checklistDao()
     private val statusDao = database.catVisitStatusDao()
     private val photoDao = database.photoDao()
+    private val addressDao = database.addressDao()
+    private val clientDao = database.clientDao()
 
     private fun now() = System.currentTimeMillis()
 
@@ -121,8 +127,8 @@ class VisitRunRepository(
      * 结束上门：记离开时间，状态 → 已完成。
      * 已完成的单回来修改后再"结束"，不覆盖原来的离开时间。
      */
-    suspend fun finish(visitId: Long) {
-        val visit = visitDao.getById(visitId) ?: return
+    suspend fun finish(visitId: Long): KeyReturnHint? {
+        val visit = visitDao.getById(visitId) ?: return null
         val time = now()
         visitDao.update(
             visit.copy(
@@ -131,6 +137,13 @@ class VisitRunRepository(
                 updatedAt = time,
             ),
         )
+        // 只在"第一次结束"时检查钥匙（回来修改记录再结束的，不重复提醒）
+        if (visit.status != VisitStatus.IN_PROGRESS) return null
+        val address = addressDao.getById(visit.addressId) ?: return null
+        if (address.keyStatus != KeyStatus.RECEIVED) return null
+        if (visitDao.countActiveByAddress(address.id) > 0) return null
+        val clientName = clientDao.getById(visit.clientId)?.name.orEmpty()
+        return KeyReturnHint(address.id, clientName, address.label.ifBlank { address.fullAddress })
     }
 
     suspend fun markReportGenerated(visitId: Long) {

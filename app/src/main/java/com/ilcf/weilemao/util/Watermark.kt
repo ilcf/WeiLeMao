@@ -17,14 +17,14 @@ import kotlin.math.min
 object Watermark {
 
     /**
-     * 水印每一行的内容。顺序：时间、客户和地址标签、完整地址、GPS、猫名。
+     * 水印每一行的内容。顺序：时间、客户和地址标签、GPS、猫名。
+     * 不写详细地址：照片会发给客户、可能被转发，门牌号印在图上不安全。
      * fromGallery = true 时时间后面加"相册导入"，时间用导入时间。
      */
     fun buildLines(
         timeMillis: Long,
         clientName: String,
         addressLabel: String,
-        fullAddress: String,
         latitude: Double?,
         longitude: Double?,
         catName: String?,
@@ -32,7 +32,6 @@ object Watermark {
     ): List<String> = buildList {
         add(TimeFormat.full(timeMillis) + if (fromGallery) "  相册导入" else "")
         add(listOf(clientName, addressLabel).filter { it.isNotBlank() }.joinToString(" · "))
-        if (fullAddress.isNotBlank()) add(fullAddress)
         if (latitude != null && longitude != null) add(String.format(Locale.US, "GPS %.5f, %.5f", latitude, longitude))
         if (!catName.isNullOrBlank()) add("猫咪：$catName")
     }
@@ -54,7 +53,7 @@ object Watermark {
         val margin = shortEdge * 0.025f
         val maxTextWidth = bitmap.width * 0.9f - padding * 2
 
-        // 太长的行（比如完整地址）按宽度自动折行
+        // 太长的行按宽度自动折行
         val wrapped = lines.flatMap { wrap(it, textPaint, maxTextWidth) }
         val fontMetrics = textPaint.fontMetrics
         val lineHeight = fontMetrics.descent - fontMetrics.ascent

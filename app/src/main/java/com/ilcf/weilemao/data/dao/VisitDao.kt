@@ -92,4 +92,46 @@ interface VisitDao {
         """,
     )
     suspend fun getLastCompletedBefore(addressId: Long, before: Long): Visit?
+
+    /** 提醒调度用：某时间之后、还没上门的单（时间变了、取消了、开始了，这个列表都会变） */
+    @Query("SELECT * FROM visits WHERE status = 'PENDING' AND plannedStart >= :from ORDER BY plannedStart")
+    fun observePendingFrom(from: Long): Flow<List<Visit>>
+
+    @Query("SELECT * FROM visits WHERE status = 'PENDING' AND plannedStart >= :from ORDER BY plannedStart")
+    suspend fun getPendingFrom(from: Long): List<Visit>
+
+    /** 某个时间段内待上门的单（每晚汇总"明天共几单"），带客户名 */
+    @Query(
+        """
+        SELECT v.*,
+            c.name AS clientName,
+            CASE WHEN a.label = '' THEN a.fullAddress ELSE a.label END AS addressLabel,
+            (SELECT COUNT(*) FROM cat_visit_status s WHERE s.visitId = v.id) AS catCount
+        FROM visits v
+        INNER JOIN clients c ON c.id = v.clientId
+        INNER JOIN addresses a ON a.id = v.addressId
+        WHERE v.status = 'PENDING' AND v.plannedStart >= :start AND v.plannedStart < :end
+        ORDER BY v.plannedStart, v.id
+        """,
+    )
+    suspend fun getPendingListBetween(start: Long, end: Long): List<VisitListItem>
+
+    /** 一张单的列表信息（提醒通知里显示客户名、地址标签） */
+    @Query(
+        """
+        SELECT v.*,
+            c.name AS clientName,
+            CASE WHEN a.label = '' THEN a.fullAddress ELSE a.label END AS addressLabel,
+            (SELECT COUNT(*) FROM cat_visit_status s WHERE s.visitId = v.id) AS catCount
+        FROM visits v
+        INNER JOIN clients c ON c.id = v.clientId
+        INNER JOIN addresses a ON a.id = v.addressId
+        WHERE v.id = :id
+        """,
+    )
+    suspend fun getListItem(id: Long): VisitListItem?
+
+    /** 这个地址还有几张待上门/进行中的单（判断是不是"最后一张"） */
+    @Query("SELECT COUNT(*) FROM visits WHERE addressId = :addressId AND status IN ('PENDING', 'IN_PROGRESS')")
+    suspend fun countActiveByAddress(addressId: Long): Int
 }

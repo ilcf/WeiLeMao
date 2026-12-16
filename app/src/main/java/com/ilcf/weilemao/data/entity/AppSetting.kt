@@ -2,6 +2,7 @@ package com.ilcf.weilemao.data.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * 设置项，键值对形式存在数据库里。
@@ -9,6 +10,7 @@ import androidx.room.PrimaryKey
  * 值统一存成字符串，读出来再转成数字/时间。
  */
 @Entity(tableName = "app_settings")
+@Serializable
 data class AppSetting(
     @PrimaryKey val settingKey: String,
     val value: String,

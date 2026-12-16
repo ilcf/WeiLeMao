@@ -1,5 +1,8 @@
 package com.ilcf.weilemao.ui.components
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,12 +24,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +39,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +64,11 @@ import coil3.size.Size
 import com.ilcf.weilemao.LocalAppContainer
 import com.ilcf.weilemao.R
 import com.ilcf.weilemao.data.entity.Photo
+import com.ilcf.weilemao.util.GalleryHelper
+import com.ilcf.weilemao.util.ShareHelper
+import com.ilcf.weilemao.util.SystemActions
 import com.ilcf.weilemao.util.TimeFormat
+import kotlinx.coroutines.launch
 
 /** 上门照片缩略图：左下角标猫名；不放进报告的变暗，右上角标「不进报告」 */
 @Composable
@@ -117,7 +127,7 @@ private fun ThumbLabel(text: String, background: Color, modifier: Modifier) {
 }
 
 /**
- * 全屏看原图：左右滑切换，双击放大 / 还原，双指缩放，放大后单指拖动。
+ * 全屏看原图：左右滑切换，双击放大 / 还原，双指缩放，放大后单指拖动；长按弹出「保存到相册 / 分享到微信」。
  * 原图就是画好水印的那张，在这里能看清水印。
  *
  * @param actions 底部操作按钮（执行页传「标记猫 / 进不进报告 / 删除」；详情页不传 = 只能看）
@@ -145,6 +155,8 @@ fun PhotoViewer(
         )
         // 当前页放大时，禁止左右滑翻页（不然拖动图片会翻到下一张）
         var zoomed by remember { mutableStateOf(false) }
+        // 长按了哪张（弹出保存 / 分享菜单）
+        var menuFor by remember { mutableStateOf<Photo?>(null) }
 
         Box(
             Modifier
@@ -162,6 +174,7 @@ fun PhotoViewer(
                     photo = photo,
                     isCurrent = pagerState.currentPage == page,
                     onZoomChange = { if (pagerState.currentPage == page) zoomed = it },
+                    onLongPress = { menuFor = photo },
                 )
             }
 
@@ -212,7 +225,71 @@ fun PhotoViewer(
                 ) { actions(this, current) }
             }
         }
+
+        menuFor?.let { photo ->
+            PhotoSaveShareDialog(photo = photo, onDismiss = { menuFor = null })
+        }
     }
+}
+
+/** 长按菜单：保存到相册 / 分享到微信 */
+@Composable
+private fun PhotoSaveShareDialog(photo: Photo, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val photoStorage = LocalAppContainer.current.photoStorage
+    val scope = rememberCoroutineScope()
+    val file = photoStorage.resolve(photo.filePath)
+
+    fun save() {
+        scope.launch {
+            val name = "weilemao_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                .format(java.util.Date(photo.takenAt)) + "_${photo.id}.jpg"
+            val ok = GalleryHelper.saveImage(context, file, name)
+            SystemActions.toast(context, if (ok) "已保存到相册「喂了猫」" else "保存失败")
+            onDismiss()
+        }
+    }
+
+    // 安卓 9 及以下要先要存储权限；安卓 10 起用不着
+    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            save()
+        } else {
+            SystemActions.toast(context, "没有存储权限，存不了相册")
+            onDismiss()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("这张照片") },
+        text = {
+            Column {
+                TextButton(
+                    onClick = {
+                        if (GalleryHelper.needsPermission(context)) {
+                            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        } else {
+                            save()
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                ) { Text("保存到相册", style = MaterialTheme.typography.titleMedium) }
+                TextButton(
+                    onClick = {
+                        ShareHelper.shareImageToWeChat(context, file)
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                ) { Text("分享到微信", style = MaterialTheme.typography.titleMedium) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
 }
 
 /** 看图页底部的按钮（深色背景上用白字描边按钮） */
@@ -236,6 +313,7 @@ private fun ZoomableImage(
     photo: Photo,
     isCurrent: Boolean,
     onZoomChange: (Boolean) -> Unit,
+    onLongPress: () -> Unit,
 ) {
     val context = LocalContext.current
     val photoStorage = LocalAppContainer.current.photoStorage
@@ -275,6 +353,7 @@ private fun ZoomableImage(
             .onSizeChanged { boxSize = it }
             .pointerInput(resetKey) {
                 detectTapGestures(
+                    onLongPress = { onLongPress() },
                     onDoubleTap = { tap ->
                         if (scale > 1f) {
                             update(1f, Offset.Zero)

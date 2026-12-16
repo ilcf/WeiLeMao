@@ -22,6 +22,7 @@ import com.ilcf.weilemao.data.entity.Photo
 import com.ilcf.weilemao.data.entity.Visit
 import com.ilcf.weilemao.data.entity.VisitChecklistItem
 import com.ilcf.weilemao.util.LocationHelper
+import com.ilcf.weilemao.reminder.NotificationHelper
 import com.ilcf.weilemao.util.PhotoStorage
 import com.ilcf.weilemao.util.TimeFormat
 import com.ilcf.weilemao.util.Watermark
@@ -72,6 +73,7 @@ class VisitRunViewModel(
     private val runRepository: VisitRunRepository,
     private val photoStorage: PhotoStorage,
     private val locationHelper: LocationHelper,
+    private val notificationHelper: NotificationHelper,
 ) : ViewModel() {
 
     val uiState: StateFlow<VisitRunUiState> = visitDao.observeById(visitId)
@@ -202,7 +204,6 @@ class VisitRunViewModel(
                     timeMillis = time,
                     clientName = client.name,
                     addressLabel = address.label,
-                    fullAddress = address.fullAddress,
                     latitude = null,
                     longitude = null,
                     catName = null,
@@ -256,7 +257,9 @@ class VisitRunViewModel(
 
     fun finish(onFinished: () -> Unit) {
         viewModelScope.launch {
-            runRepository.finish(visitId)
+            runRepository.finish(visitId)?.let { hint ->
+                notificationHelper.showKeyReturn(hint.addressId, hint.clientName, hint.addressLabel)
+            }
             onFinished()
         }
     }
