@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import com.ilcf.weilemao.reminder.NotificationHelper
 
 /** 提醒能不能准时弹出，取决于这三样设置 */
 data class PermissionStatus(
@@ -22,9 +23,14 @@ data class PermissionStatus(
     val batteryUnrestricted: Boolean,
     /** 全屏提醒：锁屏时亮屏弹出（安卓 14 起要权限，自己装的 App 默认有） */
     val fullScreen: Boolean,
+    /**
+     * 「上门提醒」这一类通知没被设成静默 / 不弹出（重要程度要是"高"）。
+     * 小米、一加常对新装 App 默认降级，权限都给了也只会静静躺在通知栏里。
+     */
+    val visitChannel: Boolean,
 ) {
-    /** 影响提醒的三项（电池那项是"建议"，单独提示） */
-    val remindersReady: Boolean get() = notifications && exactAlarm && fullScreen
+    /** 影响提醒的几项（电池那项是"建议"，单独提示） */
+    val remindersReady: Boolean get() = notifications && exactAlarm && fullScreen && visitChannel
     val allGood: Boolean get() = remindersReady && batteryUnrestricted
 
     companion object {
@@ -37,7 +43,25 @@ data class PermissionStatus(
             val battery = power?.isIgnoringBatteryOptimizations(context.packageName) == true
             val fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
                 context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
-            return PermissionStatus(notifications, exactAlarm, battery, fullScreen)
+            val visitChannel = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                (
+                    context.getSystemService(NotificationManager::class.java)
+                        ?.getNotificationChannel(NotificationHelper.CHANNEL_VISIT)
+                        ?.importance ?: NotificationManager.IMPORTANCE_HIGH
+                    ) >= NotificationManager.IMPORTANCE_HIGH
+            return PermissionStatus(notifications, exactAlarm, battery, fullScreen, visitChannel)
+        }
+
+        /** 「上门提醒」这一类通知的设置页（重要程度、悬浮、锁屏、铃声都在这里） */
+        fun openVisitChannelSettings(context: Context) {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHelper.CHANNEL_VISIT)
+            } else {
+                appDetailsIntent(context)
+            }
+            if (!start(context, intent, toastOnFail = false)) openNotificationSettings(context)
         }
 
         /** 全屏提醒授权页（安卓 14+） */

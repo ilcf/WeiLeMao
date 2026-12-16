@@ -26,16 +26,26 @@ class ReminderReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                when (intent.action) {
-                    ACTION_VISIT -> showVisit(container, intent.getLongExtra(EXTRA_VISIT_ID, -1L))
-                    ACTION_SUMMARY -> showSummary(container)
-                    ACTION_TEST -> container.notificationHelper.showTestReminder(
-                        "测试提醒 ${TimeFormat.time(System.currentTimeMillis())}",
-                        "锁屏时也弹出来了，说明提醒设置好了 👍",
-                    )
+                // 返回自己再响几遍（0 = 这次没发通知，不用响）
+                val ringTimes = when (intent.action) {
+                    ACTION_VISIT -> if (showVisit(container, intent.getLongExtra(EXTRA_VISIT_ID, -1L))) 2 else 0
+                    ACTION_SUMMARY -> {
+                        showSummary(container)
+                        1
+                    }
+                    ACTION_TEST -> {
+                        container.notificationHelper.showTestReminder(
+                            "测试提醒 ${TimeFormat.time(System.currentTimeMillis())}",
+                            "听到声音、感到振动，说明提醒设置好了 👍",
+                        )
+                        2
+                    }
+                    else -> 0
                 }
-                // 响完重排：补上新进入 14 天窗口的单，登记明晚的汇总
+                // 先重排（很快）：补上新进入 14 天窗口的单，登记明晚的汇总
                 container.reminderScheduler.rescheduleAll()
+                // 再响铃振动（几秒钟）
+                if (ringTimes > 0) container.reminderAlerter.ring(ringTimes)
             } catch (e: Exception) {
                 // 提醒失败不能让 App 崩，记一笔就行
                 container.crashLogger.log("提醒处理失败", e)
@@ -45,15 +55,16 @@ class ReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun showVisit(container: AppContainer, visitId: Long) {
-        val item = container.visitDao.getListItem(visitId) ?: return
+    /** 返回是否发了通知 */
+    private suspend fun showVisit(container: AppContainer, visitId: Long): Boolean {
+        val item = container.visitDao.getListItem(visitId) ?: return false
         val visit = item.visit
-        if (visit.status != VisitStatus.PENDING) return
+        if (visit.status != VisitStatus.PENDING) return false
         val now = System.currentTimeMillis()
         val minutesLeft = ((visit.plannedStart - now) / 60_000L).toInt()
         // 防御：万一是过期的旧闹钟（单的时间已经改远了），不打扰
         val lead = container.settingsRepository.remindMinutesBefore()
-        if (minutesLeft > lead + 5 || minutesLeft < -30) return
+        if (minutesLeft > lead + 5 || minutesLeft < -30) return false
 
         val title = if (minutesLeft > 0) "$minutesLeft 分钟后上门：${item.clientName}" else "该上门了：${item.clientName}"
         val text = buildString {
@@ -62,6 +73,7 @@ class ReminderReceiver : BroadcastReceiver() {
             if (item.catCount > 0) append(" · ${item.catCount} 只猫")
         }
         container.notificationHelper.showVisitReminder(visitId, title, text)
+        return true
     }
 
     private suspend fun showSummary(container: AppContainer) {

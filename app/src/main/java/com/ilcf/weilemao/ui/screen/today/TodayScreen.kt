@@ -116,6 +116,7 @@ fun TodayScreen(
                     NoticeBanner(
                         text = when {
                             !permissions.notifications -> "通知没打开，上门提醒弹不出来"
+                            !permissions.visitChannel -> "上门提醒被系统设成了静默，不响也不弹"
                             !permissions.fullScreen -> "锁屏弹出提醒没打开，锁屏时提醒不会亮屏"
                             else -> "精确闹钟没打开，提醒可能会晚"
                         },

@@ -88,6 +88,13 @@ fun PermissionCard() {
                 onAction = { PermissionStatus.openExactAlarmSettings(context) },
             )
             PermissionRow(
+                title = "上门提醒：弹出 + 响铃",
+                ok = status.visitChannel,
+                explain = "「上门提醒」这类通知被系统设成了静默，只会躺在通知栏里，不响不弹",
+                actionText = "去改",
+                onAction = { PermissionStatus.openVisitChannelSettings(context) },
+            )
+            PermissionRow(
                 title = "锁屏弹出提醒",
                 ok = status.fullScreen,
                 explain = "不开的话锁屏时提醒不会亮屏弹出",
@@ -144,9 +151,10 @@ fun PermissionCard() {
                     )
                     Text(
                         "小米 / 红米（HyperOS / MIUI）：\n" +
-                            "· 通知管理 → 打开「锁屏通知」「悬浮通知」「响铃」\n" +
-                            "· 其他权限 → 「锁屏显示」「后台弹出界面」设为允许\n" +
-                            "· 省电策略 → 无限制；自启动 → 打开",
+                            "· 点下面「打开通知设置」→ 打开「悬浮通知」「锁屏通知」「响铃」「振动」\n" +
+                            "· 同一页往下，点进「上门提醒」类别，里面的开关也全部打开\n" +
+                            "· 应用详情 → 其他权限 → 「锁屏显示」「后台弹出界面」设为允许\n" +
+                            "· 应用详情 → 省电策略 → 无限制；自启动 → 打开",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
@@ -158,15 +166,21 @@ fun PermissionCard() {
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    OutlinedButton(
+                        onClick = { PermissionStatus.openNotificationSettings(context) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    ) { Text("打开通知设置") }
+                    OutlinedButton(
+                        onClick = { PermissionStatus.openAppDetails(context) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    ) { Text("打开应用详情") }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    showVendorHelp = false
-                    PermissionStatus.openAppDetails(context)
-                }) { Text("打开应用详情") }
-            },
-            dismissButton = { TextButton(onClick = { showVendorHelp = false }) { Text("关闭") } },
+            confirmButton = { TextButton(onClick = { showVendorHelp = false }) { Text("关闭") } },
         )
     }
 }
