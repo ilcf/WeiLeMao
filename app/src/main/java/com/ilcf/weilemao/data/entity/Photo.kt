@@ -35,7 +35,7 @@ data class Photo(
     val visitId: Long,
     val checklistItemId: Long? = null,
     val catId: Long? = null,
-    /** App 私有目录里的文件路径 */
+    /** 相对 App 私有目录（filesDir）的路径；用 PhotoStorage.resolve() 换成真实文件 */
     val filePath: String,
     /** 拍摄时间；相册导入的用导入时间 */
     val takenAt: Long,

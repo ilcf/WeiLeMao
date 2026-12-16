@@ -16,7 +16,7 @@ kotlinxSerialization = "1.11.0"
 
 # —— 以下为后续阶段要用的库，这里先登记版本，到对应阶段再在 app 里启用 ——
 camerax = "1.7.0"                # 阶段 4：水印相机
-coil = "3.6.3"                   # 阶段 2/4：图片加载
+coil = "3.6.3"                   # 图片加载（阶段 2 已启用）
 # 日历库 com.kizitonwose.calendar:compose 到阶段 3 再核对版本后加入
 
 # —— 测试 ——

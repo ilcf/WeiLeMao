@@ -8,6 +8,24 @@
         allowBackup="false"：不走系统自带的云备份。
         门锁密码这类数据不该被系统悄悄传到别处，我们在阶段 5 自己做 zip 备份。
     -->
+    <!--
+        安卓 11 起，App 默认看不到手机上装了哪些别的 App。
+        要检测"装没装高德/百度/腾讯地图"，必须在这里点名声明。
+    -->
+    <queries>
+        <package android:name="com.autonavi.minimap" />
+        <package android:name="com.baidu.BaiduMap" />
+        <package android:name="com.tencent.map" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
+    </queries>
+
     <application
         android:name=".WeiLeMaoApplication"
         android:allowBackup="false"

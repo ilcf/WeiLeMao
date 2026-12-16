@@ -24,7 +24,7 @@ import androidx.room.PrimaryKey
 data class CatPhoto(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val catId: Long,
-    /** App 私有目录里的文件路径 */
+    /** 相对 App 私有目录（filesDir）的路径，如 cat_photos/xxx.jpg；用 PhotoStorage.resolve() 换成真实文件 */
     val filePath: String,
     val sortOrder: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),

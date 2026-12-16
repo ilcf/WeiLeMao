@@ -20,7 +20,7 @@ interface CatDao {
     @Update
     suspend fun update(cat: Cat)
 
-    /** 有上门记录的猫删不掉，界面上要提示改为停用 */
+    /** 有上门记录的猫删不掉，由 ProfileRepository 处理 */
     @Delete
     suspend fun delete(cat: Cat)
 
@@ -47,6 +47,9 @@ interface CatDao {
     suspend fun insertPhoto(photo: CatPhoto): Long
 
     @Update
+    suspend fun updatePhoto(photo: CatPhoto)
+
+    @Update
     suspend fun updatePhotos(photos: List<CatPhoto>)
 
     @Delete
@@ -54,4 +57,27 @@ interface CatDao {
 
     @Query("SELECT * FROM cat_photos WHERE catId = :catId ORDER BY sortOrder, id")
     fun observePhotos(catId: Long): Flow<List<CatPhoto>>
+
+    @Query("SELECT * FROM cat_photos WHERE catId = :catId ORDER BY sortOrder, id")
+    suspend fun getPhotos(catId: Long): List<CatPhoto>
+
+    /** 某客户名下所有猫的照片（客户详情页取头像用） */
+    @Query(
+        """
+        SELECT p.* FROM cat_photos p
+        INNER JOIN cats c ON c.id = p.catId
+        WHERE c.clientId = :clientId
+        ORDER BY p.sortOrder, p.id
+        """,
+    )
+    fun observePhotosByClient(clientId: Long): Flow<List<CatPhoto>>
+
+    @Query(
+        """
+        SELECT p.* FROM cat_photos p
+        INNER JOIN cats c ON c.id = p.catId
+        WHERE c.clientId = :clientId
+        """,
+    )
+    suspend fun getPhotosByClient(clientId: Long): List<CatPhoto>
 }
