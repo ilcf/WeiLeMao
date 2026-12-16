@@ -50,8 +50,13 @@ class CalendarViewModel(visitDao: VisitDao) : ViewModel() {
     /** 当前视图要查的范围 [start, end) */
     private fun currentRange(): Pair<LocalDate, LocalDate> = when (mode) {
         CalendarMode.AGENDA -> agendaStart to agendaEnd.plusDays(1)
-        CalendarMode.DAY -> selectedDate to selectedDate.plusDays(1)
-        CalendarMode.THREE_DAY -> selectedDate to selectedDate.plusDays(3)
+        // 天 / 3 天视图：顶部日期条显示一整周，要知道这周哪天有单（画小圆点），所以查整周
+        CalendarMode.DAY, CalendarMode.THREE_DAY -> {
+            val weekStart = TimeFormat.weekStart(selectedDate)
+            val weekEnd = weekStart.plusDays(7)
+            val viewEnd = selectedDate.plusDays(if (mode == CalendarMode.THREE_DAY) 3 else 1)
+            weekStart to maxOf(weekEnd, viewEnd)
+        }
         // 月视图前后各多查一周，格子里显示的上月末/下月初几天也有数据
         CalendarMode.MONTH -> visibleMonth.atDay(1).minusDays(7) to visibleMonth.atEndOfMonth().plusDays(8)
     }

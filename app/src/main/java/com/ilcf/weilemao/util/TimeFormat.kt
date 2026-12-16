@@ -1,6 +1,10 @@
 package com.ilcf.weilemao.util
 
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
+import java.util.Locale
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -36,6 +40,12 @@ object TimeFormat {
 
     /** 某天 0 点的时间戳（查"某天的上门单"用：[startOfDay(d), startOfDay(d+1)) ） */
     fun startOfDay(date: LocalDate): Long = date.atStartOfDay(zone).toInstant().toEpochMilli()
+
+    /** 一周从星期几开始（跟随手机地区设置，中国是周一；和月视图用的规则一致） */
+    fun firstDayOfWeek(): DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+
+    /** date 所在那一周的第一天 */
+    fun weekStart(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(firstDayOfWeek()))
 
     /** 当天 0 点起过了多少分钟（日历时间轴定位用） */
     fun minutesOfDay(millis: Long): Int {

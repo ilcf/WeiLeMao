@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import com.ilcf.weilemao.data.entity.VisitStatus
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -128,18 +130,35 @@ fun CalendarScreen(
                         conflicts = conflicts,
                         onOpenVisit = onOpenVisit,
                     )
-                    CalendarMode.DAY -> TimelineView(
-                        days = listOf(selected),
-                        items = list,
-                        conflicts = conflicts,
-                        onOpenVisit = onOpenVisit,
-                    )
-                    CalendarMode.THREE_DAY -> TimelineView(
-                        days = listOf(selected, selected.plusDays(1), selected.plusDays(2)),
-                        items = list,
-                        conflicts = conflicts,
-                        onOpenVisit = onOpenVisit,
-                    )
+                    CalendarMode.DAY, CalendarMode.THREE_DAY -> {
+                        val days = if (mode == CalendarMode.DAY) {
+                            listOf(selected)
+                        } else {
+                            listOf(selected, selected.plusDays(1), selected.plusDays(2))
+                        }
+                        val datesWithVisits = list
+                            .filter { it.visit.status != VisitStatus.CANCELLED }
+                            .map { TimeFormat.toLocalDate(it.visit.plannedStart) }
+                            .toSet()
+                        WeekStrip(
+                            selectedDate = selected,
+                            datesWithVisits = datesWithVisits,
+                            highlighted = days.toSet(),
+                            onSelect = viewModel::select,
+                        )
+                        HorizontalDivider()
+                        TimelineView(
+                            days = days,
+                            items = list,
+                            conflicts = conflicts,
+                            onOpenVisit = onOpenVisit,
+                            onDayHeaderClick = { date ->
+                                // 3 天视图里点某天的表头 → 切到那天的单日视图（和 Outlook 一样）
+                                viewModel.select(date)
+                                viewModel.changeMode(CalendarMode.DAY)
+                            },
+                        )
+                    }
                     CalendarMode.MONTH -> MonthView(
                         targetMonth = viewModel.visibleMonth,
                         selectedDate = selected,

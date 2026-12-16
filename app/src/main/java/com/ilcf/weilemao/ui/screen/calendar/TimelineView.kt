@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,8 +39,12 @@ import com.ilcf.weilemao.util.TimeFormat
 import java.time.LocalDate
 import kotlin.math.max
 
-private val HOUR_HEIGHT = 56.dp
+/** 每小时多高。64dp 时，1 小时的单能放下 3 行字 */
+private val HOUR_HEIGHT = 64.dp
 private val LABEL_WIDTH = 44.dp
+
+/** 块里每行字的基准行高（labelMedium 的行高 16sp），实际高度还要乘上系统字体缩放 */
+private const val LINE_HEIGHT_SP = 16f
 
 /** 时间轴上画在网格里的一块：哪张单、排第几列、这一簇一共几列 */
 private data class PlacedVisit(val item: VisitListItem, val lane: Int, val laneCount: Int)
@@ -48,6 +53,9 @@ private data class PlacedVisit(val item: VisitListItem, val lane: Int, val laneC
  * 天 / 3 天视图：竖着的 24 小时时间轴，每张单按时间画成一块。
  * 时间重叠的单并排显示，并标红。打开时自动滚到早上 7 点。
  * 已取消的单不画在时间轴上（在日程、月视图里能看到）。
+ *
+ * 多天时顶部有日期表头，点某一天的表头 → onDayHeaderClick（切到那天的单日视图）。
+ * 单天时不显示表头（上面的周日期条已经标了是哪天）。
  */
 @Composable
 fun TimelineView(
@@ -55,6 +63,7 @@ fun TimelineView(
     items: List<VisitListItem>,
     conflicts: Set<Long>,
     onOpenVisit: (Long) -> Unit,
+    onDayHeaderClick: (LocalDate) -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
@@ -67,11 +76,18 @@ fun TimelineView(
         .groupBy { TimeFormat.toLocalDate(it.visit.plannedStart) }
 
     Column(Modifier.fillMaxSize()) {
-        // 日期表头
-        Row(Modifier.padding(vertical = 8.dp)) {
+        // 日期表头（只在多天时显示）
+        if (days.size > 1) Row(Modifier.padding(vertical = 8.dp)) {
             Spacer(Modifier.width(LABEL_WIDTH))
             days.forEach { date ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onDayHeaderClick(date) }
+                        .padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Text(TimeFormat.weekday(date), style = MaterialTheme.typography.labelMedium)
                     val isToday = date == today
                     Box(
@@ -145,6 +161,8 @@ private fun DayColumn(
     val doneColor = MaterialTheme.colorScheme.tertiaryContainer
     val doneText = MaterialTheme.colorScheme.onTertiaryContainer
     val nowColor = MaterialTheme.colorScheme.error
+    // 一行字实际占多高：跟着系统字体大小走，字体调大了行就更高
+    val lineHeight = (LINE_HEIGHT_SP * LocalDensity.current.fontScale + 2f).dp
 
     BoxWithConstraints(
         modifier = modifier.drawBehind {
@@ -171,30 +189,37 @@ private fun DayColumn(
                 done -> doneColor to doneText
                 else -> normalColor to normalText
             }
+            val blockHeight = HOUR_HEIGHT * (durationMin / 60f)
+            // 这块能放下几整行字（减掉上下内边距），放不下的行干脆不显示，不出现半截字
+            val lineCount = ((blockHeight - 6.dp) / lineHeight).toInt().coerceAtLeast(1)
+            val lines = listOf(
+                placed.item.clientName,
+                TimeFormat.timeRange(visit.plannedStart, visit.durationMinutes),
+                placed.item.addressLabel,
+                "${placed.item.catCount} 只猫",
+            ).filter { it.isNotBlank() }.take(lineCount)
+
             Column(
                 modifier = Modifier
                     .offset(x = laneWidth * placed.lane, y = HOUR_HEIGHT * (startMin / 60f))
                     .width(laneWidth)
-                    .height(HOUR_HEIGHT * (durationMin / 60f))
+                    .height(blockHeight)
                     .padding(1.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(bg)
                     .clickable { onOpenVisit(visit.id) }
                     .padding(horizontal = 4.dp, vertical = 2.dp),
             ) {
-                Text(
-                    placed.item.clientName,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = fg,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    TimeFormat.time(visit.plannedStart),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = fg,
-                    maxLines = 1,
-                )
+                lines.forEachIndexed { index, line ->
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal,
+                        color = fg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
 
