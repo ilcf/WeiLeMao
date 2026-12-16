@@ -27,6 +27,11 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- 开机后重新登记提醒 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!--
+        全屏提醒（和闹钟 App 一样）：锁屏时点亮屏幕、在锁屏上弹出提醒页。
+        安卓 14 起应用商店只给闹钟/来电类 App，这个 App 是自己装的，安装时默认就有。
+    -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- 弹出"允许在后台运行"对话框（电池优化设为不限制） -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
@@ -74,6 +79,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            全屏提醒页：显示在锁屏上面、点亮屏幕。
+            单独的任务栈（taskAffinity 为空）、不进最近任务，关掉后不会把 App 主界面带出来。
+        -->
+        <activity
+            android:name=".reminder.ReminderAlertActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.WeiLeMao"
+            android:turnScreenOn="true" />
 
         <!-- 闹钟响了：上门提醒、每晚汇总。只接收我们自己发的（exported=false） -->
         <receiver

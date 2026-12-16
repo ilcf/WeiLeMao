@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -86,6 +88,13 @@ fun PermissionCard() {
                 onAction = { PermissionStatus.openExactAlarmSettings(context) },
             )
             PermissionRow(
+                title = "锁屏弹出提醒",
+                ok = status.fullScreen,
+                explain = "不开的话锁屏时提醒不会亮屏弹出",
+                actionText = "开启",
+                onAction = { PermissionStatus.openFullScreenSettings(context) },
+            )
+            PermissionRow(
                 title = "电池优化：不限制",
                 ok = status.batteryUnrestricted,
                 explain = "不设的话手机省电时会把 App 关掉，提醒可能不响",
@@ -94,7 +103,7 @@ fun PermissionCard() {
             )
 
             Text(
-                "国产手机还有自己的「自启动」「后台运行」开关，App 没法替你打开，需要手动设一次。",
+                "国产手机还有自己的「锁屏通知」「自启动」「后台运行」开关，App 没法替你打开，需要手动设一次。",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -120,16 +129,24 @@ fun PermissionCard() {
     if (showVendorHelp) {
         AlertDialog(
             onDismissRequest = { showVendorHelp = false },
-            title = { Text("手动打开后台权限") },
+            title = { Text("手动打开锁屏和后台权限") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("点下面「打开应用详情」，然后按手机品牌找：", style = MaterialTheme.typography.bodyMedium)
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("点下面「打开应用详情」，然后按手机品牌找（菜单名字不同系统版本可能略有差别）：", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "一加 / OPPO（ColorOS）：\n耗电管理 → 打开「允许完全后台行为」「允许自启动」",
+                        "一加 / OPPO（ColorOS）：\n" +
+                            "· 通知管理 → 打开「锁屏通知」「横幅通知」「铃声」「振动」；点进「上门提醒」类别也确认一遍\n" +
+                            "· 耗电管理 → 打开「允许完全后台行为」「允许自启动」",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "小米 / 红米（HyperOS / MIUI）：\n省电策略 → 无限制；自启动 → 打开",
+                        "小米 / 红米（HyperOS / MIUI）：\n" +
+                            "· 通知管理 → 打开「锁屏通知」「悬浮通知」「响铃」\n" +
+                            "· 其他权限 → 「锁屏显示」「后台弹出界面」设为允许\n" +
+                            "· 省电策略 → 无限制；自启动 → 打开",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(

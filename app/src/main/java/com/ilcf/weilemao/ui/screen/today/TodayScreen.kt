@@ -114,7 +114,11 @@ fun TodayScreen(
             if (!permissions.remindersReady) {
                 item {
                     NoticeBanner(
-                        text = if (!permissions.notifications) "通知没打开，上门提醒弹不出来" else "精确闹钟没打开，提醒可能会晚",
+                        text = when {
+                            !permissions.notifications -> "通知没打开，上门提醒弹不出来"
+                            !permissions.fullScreen -> "锁屏弹出提醒没打开，锁屏时提醒不会亮屏"
+                            else -> "精确闹钟没打开，提醒可能会晚"
+                        },
                         actionText = "去设置",
                         onAction = onOpenSettings,
                         warning = true,

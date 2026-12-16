@@ -2,6 +2,7 @@ package com.ilcf.weilemao.util
 
 import android.annotation.SuppressLint
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -19,10 +20,12 @@ data class PermissionStatus(
     val exactAlarm: Boolean,
     /** 电池优化设为"不限制"：不然国产系统会在后台把 App 杀掉，闹钟可能不响 */
     val batteryUnrestricted: Boolean,
+    /** 全屏提醒：锁屏时亮屏弹出（安卓 14 起要权限，自己装的 App 默认有） */
+    val fullScreen: Boolean,
 ) {
-    /** 影响提醒的两项（电池那项是"建议"，单独提示） */
-    val remindersReady: Boolean get() = notifications && exactAlarm
-    val allGood: Boolean get() = notifications && exactAlarm && batteryUnrestricted
+    /** 影响提醒的三项（电池那项是"建议"，单独提示） */
+    val remindersReady: Boolean get() = notifications && exactAlarm && fullScreen
+    val allGood: Boolean get() = remindersReady && batteryUnrestricted
 
     companion object {
 
@@ -32,7 +35,19 @@ data class PermissionStatus(
                 context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
             val power = context.getSystemService(PowerManager::class.java)
             val battery = power?.isIgnoringBatteryOptimizations(context.packageName) == true
-            return PermissionStatus(notifications, exactAlarm, battery)
+            val fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
+            return PermissionStatus(notifications, exactAlarm, battery, fullScreen)
+        }
+
+        /** 全屏提醒授权页（安卓 14+） */
+        fun openFullScreenSettings(context: Context) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                start(
+                    context,
+                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")),
+                )
+            }
         }
 
         /** 本 App 的通知设置页 */

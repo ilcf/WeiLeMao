@@ -29,7 +29,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     ACTION_VISIT -> showVisit(container, intent.getLongExtra(EXTRA_VISIT_ID, -1L))
                     ACTION_SUMMARY -> showSummary(container)
-                    ACTION_TEST -> container.notificationHelper.showSummary(
+                    ACTION_TEST -> container.notificationHelper.showTestReminder(
                         "测试提醒 ${TimeFormat.time(System.currentTimeMillis())}",
                         "锁屏时也弹出来了，说明提醒设置好了 👍",
                     )
