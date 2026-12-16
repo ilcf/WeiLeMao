@@ -1,0 +1,127 @@
+package com.ilcf.weilemao.data
+
+import android.location.Location
+import com.ilcf.weilemao.data.entity.CatVisitStatus
+import com.ilcf.weilemao.data.entity.Photo
+import com.ilcf.weilemao.data.entity.VisitChecklistItem
+import com.ilcf.weilemao.data.entity.VisitStatus
+import com.ilcf.weilemao.util.PhotoStorage
+
+/**
+ * 上门执行流程的写操作。原则：每点一下就立刻写数据库，不依赖"保存"按钮。
+ * 这样哪怕 App 在楼道里被系统杀掉，重新打开内容一样不少。
+ */
+class VisitRunRepository(
+    database: AppDatabase,
+    private val photoStorage: PhotoStorage,
+) {
+    private val visitDao = database.visitDao()
+    private val checklistDao = database.checklistDao()
+    private val statusDao = database.catVisitStatusDao()
+    private val photoDao = database.photoDao()
+
+    private fun now() = System.currentTimeMillis()
+
+    /** 进入执行页：待上门 → 进行中。已经是进行中/已完成的不动 */
+    suspend fun start(visitId: Long) {
+        val visit = visitDao.getById(visitId) ?: return
+        if (visit.status == VisitStatus.PENDING) {
+            visitDao.update(visit.copy(status = VisitStatus.IN_PROGRESS, updatedAt = now()))
+        }
+    }
+
+    /**
+     * 撤回为待上门（手滑点错"开始上门"时用）。
+     * 只有什么都还没记录时才允许：没打卡、没勾任何项、没填猫咪状态、没拍照。返回是否撤回成功。
+     */
+    suspend fun revertToPending(visitId: Long): Boolean {
+        val visit = visitDao.getById(visitId) ?: return false
+        if (visit.status != VisitStatus.IN_PROGRESS) return false
+        val nothingRecorded = visit.actualArrivalAt == null &&
+            checklistDao.getVisitItems(visitId).none { it.isDone || it.undoneReason.isNotBlank() } &&
+            statusDao.getByVisit(visitId).none { it.seen != null || it.note.isNotBlank() } &&
+            photoDao.getByVisit(visitId).isEmpty()
+        if (!nothingRecorded) return false
+        visitDao.update(visit.copy(status = VisitStatus.PENDING, updatedAt = now()))
+        return true
+    }
+
+    /** 到达打卡：先记时间（立刻写），位置拿到后再补 */
+    suspend fun checkIn(visitId: Long) {
+        val visit = visitDao.getById(visitId) ?: return
+        visitDao.update(visit.copy(actualArrivalAt = now(), updatedAt = now()))
+    }
+
+    suspend fun saveArrivalLocation(visitId: Long, location: Location) {
+        val visit = visitDao.getById(visitId) ?: return
+        visitDao.update(
+            visit.copy(arrivalLatitude = location.latitude, arrivalLongitude = location.longitude, updatedAt = now()),
+        )
+    }
+
+    suspend fun setItemDone(item: VisitChecklistItem, done: Boolean) {
+        checklistDao.updateVisitItem(
+            item.copy(isDone = done, doneAt = if (done) now() else null, updatedAt = now()),
+        )
+    }
+
+    suspend fun setItemReason(item: VisitChecklistItem, reason: String) {
+        checklistDao.updateVisitItem(item.copy(undoneReason = reason, updatedAt = now()))
+    }
+
+    suspend fun saveCatStatus(status: CatVisitStatus) {
+        statusDao.upsert(status.copy(updatedAt = now()))
+    }
+
+    suspend fun saveNote(visitId: Long, note: String) {
+        val visit = visitDao.getById(visitId) ?: return
+        visitDao.update(visit.copy(note = note, updatedAt = now()))
+    }
+
+    /**
+     * 照片已经存好文件了，这里写数据库。
+     * 如果是从某个"需拍照"的检查项拍的，顺手把那一项勾上。
+     */
+    suspend fun addPhoto(photo: Photo): Long {
+        val time = now()
+        val id = photoDao.insert(photo.copy(createdAt = time, updatedAt = time))
+        val itemId = photo.checklistItemId
+        if (itemId != null) {
+            checklistDao.getVisitItems(photo.visitId).firstOrNull { it.id == itemId }?.let { item ->
+                if (!item.isDone) setItemDone(item, true)
+            }
+        }
+        return id
+    }
+
+    suspend fun updatePhoto(photo: Photo) {
+        photoDao.update(photo.copy(updatedAt = now()))
+    }
+
+    /** 删照片：数据库记录和文件都删 */
+    suspend fun deletePhoto(photo: Photo) {
+        photoDao.delete(photo)
+        photoStorage.delete(photo.filePath)
+    }
+
+    /**
+     * 结束上门：记离开时间，状态 → 已完成。
+     * 已完成的单回来修改后再"结束"，不覆盖原来的离开时间。
+     */
+    suspend fun finish(visitId: Long) {
+        val visit = visitDao.getById(visitId) ?: return
+        val time = now()
+        visitDao.update(
+            visit.copy(
+                status = VisitStatus.COMPLETED,
+                actualDepartureAt = visit.actualDepartureAt ?: time,
+                updatedAt = time,
+            ),
+        )
+    }
+
+    suspend fun markReportGenerated(visitId: Long) {
+        val visit = visitDao.getById(visitId) ?: return
+        visitDao.update(visit.copy(reportGeneratedAt = now(), updatedAt = now()))
+    }
+}

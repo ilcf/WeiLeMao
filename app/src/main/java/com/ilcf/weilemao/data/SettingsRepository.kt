@@ -8,9 +8,11 @@ import kotlinx.coroutines.flow.map
 
 /**
  * 设置项的读写。数据库里存的都是字符串，这里负责转成数字、给默认值。
- * 以后的提醒时间、服务人称呼也加在这里。
+ * 以后的提醒时间也加在这里。
  */
 class SettingsRepository(private val settingDao: SettingDao) {
+
+    // —— 默认上门时长 ——
 
     fun observeDefaultVisitDuration(): Flow<Int> =
         settingDao.observeValue(SettingKeys.DEFAULT_VISIT_DURATION)
@@ -21,6 +23,14 @@ class SettingsRepository(private val settingDao: SettingDao) {
 
     suspend fun setDefaultVisitDuration(minutes: Int) {
         settingDao.upsert(AppSetting(settingKey = SettingKeys.DEFAULT_VISIT_DURATION, value = minutes.toString()))
+    }
+
+    // —— 服务人称呼（报告落款） ——
+
+    suspend fun servicePersonName(): String = settingDao.getValue(SettingKeys.SERVICE_PERSON_NAME).orEmpty()
+
+    suspend fun setServicePersonName(name: String) {
+        settingDao.upsert(AppSetting(settingKey = SettingKeys.SERVICE_PERSON_NAME, value = name.trim()))
     }
 
     companion object {

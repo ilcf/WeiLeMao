@@ -23,8 +23,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.ilcf.weilemao.LocalAppContainer
 import com.ilcf.weilemao.R
 import com.ilcf.weilemao.ui.screen.address.AddressEditScreen
+import com.ilcf.weilemao.ui.screen.camera.WatermarkCameraScreen
+import com.ilcf.weilemao.ui.screen.report.ReportScreen
+import com.ilcf.weilemao.ui.screen.visitrun.VisitRunScreen
 import com.ilcf.weilemao.ui.screen.calendar.CalendarScreen
 import com.ilcf.weilemao.ui.screen.cat.CatEditScreen
 import com.ilcf.weilemao.ui.screen.clients.ClientDetailScreen
@@ -58,6 +66,17 @@ fun AppRoot() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+
+    // App 被系统杀掉后重新打开：如果有进行中的上门单，直接回到执行页，已填的内容都在。
+    // rememberSaveable：转屏等情况不会重复跳转，只在冷启动时检查一次
+    val container = LocalAppContainer.current
+    var resumeChecked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!resumeChecked) {
+            resumeChecked = true
+            container.visitDao.getInProgress()?.let { navController.navigate(VisitRunRoute(it.id)) }
+        }
+    }
 
     // 只在四个 tab 页显示底部导航栏；进入详情页、编辑页时隐藏，留出更多空间
     val showBottomBar = currentDestination == null ||
@@ -109,6 +128,7 @@ fun AppRoot() {
             composable<TodayRoute> {
                 TodayScreen(
                     onOpenVisit = { id -> navController.navigate(VisitDetailRoute(id)) },
+                    onStartVisit = { id -> navController.navigate(VisitRunRoute(id)) },
                     onNewVisit = { navController.navigate(VisitEditRoute()) },
                 )
             }
@@ -198,6 +218,50 @@ fun AppRoot() {
                     onBack = { navController.popBackStack() },
                     onEdit = { navController.navigate(VisitEditRoute(visitId = route.visitId)) },
                     onCopy = { navController.navigate(VisitEditRoute(copyFromId = route.visitId)) },
+                    onStartVisit = { navController.navigate(VisitRunRoute(route.visitId)) },
+                    onOpenReport = { navController.navigate(ReportRoute(route.visitId)) },
+                )
+            }
+
+            // —— 上门执行 ——
+
+            composable<VisitRunRoute> { entry ->
+                val route = entry.toRoute<VisitRunRoute>()
+                VisitRunScreen(
+                    visitId = route.visitId,
+                    onBack = { navController.popBackStack() },
+                    onOpenCamera = { itemId, catId ->
+                        navController.navigate(CameraRoute(route.visitId, checklistItemId = itemId, catId = catId))
+                    },
+                    onFinished = {
+                        // 结束上门 → 直接去报告页；执行页从返回栈去掉，报告页按返回回到之前的页面
+                        navController.navigate(ReportRoute(route.visitId)) {
+                            popUpTo<VisitRunRoute> { inclusive = true }
+                        }
+                    },
+                    onOpenReport = {
+                        navController.navigate(ReportRoute(route.visitId)) {
+                            popUpTo<VisitRunRoute> { inclusive = true }
+                        }
+                    },
+                )
+            }
+
+            composable<CameraRoute> { entry ->
+                val route = entry.toRoute<CameraRoute>()
+                WatermarkCameraScreen(
+                    visitId = route.visitId,
+                    checklistItemId = route.checklistItemId,
+                    initialCatId = route.catId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable<ReportRoute> { entry ->
+                val route = entry.toRoute<ReportRoute>()
+                ReportScreen(
+                    visitId = route.visitId,
+                    onBack = { navController.popBackStack() },
                 )
             }
 

@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TodayScreen(
     onOpenVisit: (Long) -> Unit,
+    onStartVisit: (Long) -> Unit,
     onNewVisit: () -> Unit,
 ) {
     val container = LocalAppContainer.current
@@ -136,7 +137,7 @@ fun TodayScreen(
                                 Text("导航")
                             }
                             OutlinedButton(
-                                onClick = { onOpenVisit(item.visit.id) },
+                                onClick = { onStartVisit(item.visit.id) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 56.dp),

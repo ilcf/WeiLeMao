@@ -17,6 +17,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +60,26 @@ fun SettingsScreen(onOpenTemplates: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("服务人称呼", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "显示在服务报告底部，如「小林」「喵管家 林姐」。不填就不显示",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = viewModel.servicePerson,
+                        onValueChange = viewModel::updateServicePerson,
+                        singleLine = true,
+                        placeholder = { Text("你的称呼") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                }
+            }
+
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("默认上门时长", style = MaterialTheme.typography.titleMedium)
@@ -133,7 +154,7 @@ fun SettingsScreen(onOpenTemplates: () -> Unit) {
             }
 
             Text(
-                text = "提醒、服务人称呼、备份与恢复等设置会在阶段 5 加入。",
+                text = "提醒、备份与恢复等设置会在阶段 5 加入。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

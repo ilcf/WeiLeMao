@@ -7,6 +7,9 @@ import com.ilcf.weilemao.data.ProfileRepository
 import com.ilcf.weilemao.data.SettingsRepository
 import com.ilcf.weilemao.data.TemplateRepository
 import com.ilcf.weilemao.data.VisitRepository
+import com.ilcf.weilemao.data.VisitRunRepository
+import com.ilcf.weilemao.util.LocationHelper
+import com.ilcf.weilemao.util.ReportRenderer
 import com.ilcf.weilemao.data.dao.AddressDao
 import com.ilcf.weilemao.data.dao.CatDao
 import com.ilcf.weilemao.data.dao.CatVisitStatusDao
@@ -48,6 +51,10 @@ class AppContainer(context: Context) {
     val visitRepository: VisitRepository by lazy { VisitRepository(database) }
     val templateRepository: TemplateRepository by lazy { TemplateRepository(database) }
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(settingDao) }
+    val visitRunRepository: VisitRunRepository by lazy { VisitRunRepository(database, photoStorage) }
+
+    val locationHelper: LocationHelper = LocationHelper(appContext)
+    val reportRenderer: ReportRenderer = ReportRenderer(appContext, photoStorage)
 }
 
 /**

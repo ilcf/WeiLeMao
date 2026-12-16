@@ -36,6 +36,19 @@ class SettingsViewModel(
     var crashLog by mutableStateOf(crashLogger.read())
         private set
 
+    /** 服务人称呼：输入框直接绑这个，每次改动写库 */
+    var servicePerson by mutableStateOf("")
+        private set
+
+    init {
+        viewModelScope.launch { servicePerson = settingsRepository.servicePersonName() }
+    }
+
+    fun updateServicePerson(value: String) {
+        servicePerson = value
+        viewModelScope.launch { settingsRepository.setServicePersonName(value) }
+    }
+
     fun setDefaultDuration(minutes: Int) {
         viewModelScope.launch { settingsRepository.setDefaultVisitDuration(minutes) }
     }

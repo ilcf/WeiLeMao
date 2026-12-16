@@ -2,7 +2,11 @@
 
 package com.ilcf.weilemao.ui.screen.address
 
+import android.Manifest
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.util.Locale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -60,8 +64,12 @@ fun AddressEditScreen(
 ) {
     val container = LocalAppContainer.current
     val viewModel: AddressEditViewModel = viewModel {
-        AddressEditViewModel(clientId, addressId, container.profileRepository, container.addressDao)
+        AddressEditViewModel(clientId, addressId, container.profileRepository, container.addressDao, container.locationHelper)
     }
+    // 校准坐标前要定位权限；给不给都继续（不给的话会提示没取到位置）
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { viewModel.calibrateWithCurrentLocation() }
     val context = LocalContext.current
     val mapState = rememberMapNavigationState()
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -166,8 +174,41 @@ fun AddressEditScreen(
                 onValueChange = { v -> viewModel.update { copy(unitDetail = v) } },
                 placeholder = "如：12 号楼 1203",
             )
-            if (!viewModel.isNew && viewModel.currentAddress().latitude != null) {
-                FieldLabel("已记录坐标（导航会优先用坐标）")
+            // —— 坐标：在客户家门口点一下，以后导航直接到门口，不用靠地址文字搜索 ——
+            val lat = form.latitude
+            val lng = form.longitude
+            FieldLabel(
+                if (lat != null && lng != null) {
+                    "已记录坐标 %.5f, %.5f（导航会优先用坐标）".format(Locale.US, lat, lng)
+                } else {
+                    "还没有坐标（导航时按地址文字搜索）"
+                },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        if (container.locationHelper.hasPermission()) {
+                            viewModel.calibrateWithCurrentLocation()
+                        } else {
+                            locationPermission.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                ),
+                            )
+                        }
+                    },
+                    enabled = !viewModel.locating,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) { Text(if (viewModel.locating) "正在定位…" else "用当前位置校准坐标") }
+                if (lat != null) {
+                    OutlinedButton(
+                        onClick = viewModel::clearCoordinates,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("清除") }
+                }
             }
 
             SectionTitle("入户须知")

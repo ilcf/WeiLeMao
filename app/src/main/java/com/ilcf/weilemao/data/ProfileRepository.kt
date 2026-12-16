@@ -88,6 +88,12 @@ class ProfileRepository(
         }
     }
 
+    /** 用当前位置校准地址坐标（GPS 原始坐标，导航时再转成各家地图的坐标系） */
+    suspend fun setAddressCoordinates(addressId: Long, latitude: Double?, longitude: Double?) {
+        val address = addressDao.getById(addressId) ?: return
+        addressDao.update(address.copy(latitude = latitude, longitude = longitude, updatedAt = now()))
+    }
+
     suspend fun deleteAddress(addressId: Long): DeleteResult {
         val address = addressDao.getById(addressId) ?: return DeleteResult.Deleted
         return try {

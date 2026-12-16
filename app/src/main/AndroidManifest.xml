@@ -8,6 +8,12 @@
         allowBackup="false"：不走系统自带的云备份。
         门锁密码这类数据不该被系统悄悄传到别处，我们在阶段 5 自己做 zip 备份。
     -->
+    <!-- 阶段 4：水印相机、到达打卡定位。都是用到时才弹窗申请，拒绝了也不影响其他功能 -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
     <!--
         安卓 11 起，App 默认看不到手机上装了哪些别的 App。
         要检测"装没装高德/百度/腾讯地图"，必须在这里点名声明。
@@ -44,6 +50,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            FileProvider：把 App 私有目录里的文件（报告长图）安全地交给微信等别的 App。
+            别的 App 只拿到一个临时授权的 content:// 地址，看不到我们的其他文件。
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
     </application>
 

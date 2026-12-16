@@ -10,6 +10,7 @@ import com.ilcf.weilemao.data.ProfileRepository
 import com.ilcf.weilemao.data.dao.AddressDao
 import com.ilcf.weilemao.data.entity.Address
 import com.ilcf.weilemao.data.entity.KeyStatus
+import com.ilcf.weilemao.util.LocationHelper
 import kotlinx.coroutines.launch
 
 data class AddressForm(
@@ -21,6 +22,9 @@ data class AddressForm(
     val keyStorageNote: String = "",
     val doorCode: String = "",
     val homeNotes: String = "",
+    /** GPS 原始坐标（WGS-84），现场"用当前位置校准"得到 */
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 )
 
 private fun Address.toForm() = AddressForm(
@@ -32,6 +36,8 @@ private fun Address.toForm() = AddressForm(
     keyStorageNote = keyStorageNote,
     doorCode = doorCode,
     homeNotes = homeNotes,
+    latitude = latitude,
+    longitude = longitude,
 )
 
 /** 地址新建/编辑。addressId = 0 是新建 */
@@ -40,7 +46,11 @@ class AddressEditViewModel(
     private val addressId: Long,
     private val repository: ProfileRepository,
     addressDao: AddressDao,
+    private val locationHelper: LocationHelper,
 ) : ViewModel() {
+
+    var locating by mutableStateOf(false)
+        private set
 
     val isNew = addressId == 0L
 
@@ -94,6 +104,8 @@ class AddressEditViewModel(
             keyStorageNote = form.keyStorageNote.trim(),
             doorCode = form.doorCode.trim(),
             homeNotes = form.homeNotes.trim(),
+            latitude = form.latitude,
+            longitude = form.longitude,
         )
     }
 
@@ -119,6 +131,26 @@ class AddressEditViewModel(
                 is DeleteResult.Blocked -> message = result.reason
             }
         }
+    }
+
+    /** 用当前位置校准坐标：站在客户家门口时用。拿到后填进表单，点保存才生效 */
+    fun calibrateWithCurrentLocation() {
+        if (locating) return
+        viewModelScope.launch {
+            locating = true
+            val location = locationHelper.currentLocation()
+            locating = false
+            if (location != null) {
+                form = form.copy(latitude = location.latitude, longitude = location.longitude)
+                message = "已取到当前位置，记得点「保存」"
+            } else {
+                message = "没取到位置。检查一下定位开没开、有没有给 App 定位权限，到窗边或楼下再试试。"
+            }
+        }
+    }
+
+    fun clearCoordinates() {
+        form = form.copy(latitude = null, longitude = null)
     }
 
     fun dismissMessage() {

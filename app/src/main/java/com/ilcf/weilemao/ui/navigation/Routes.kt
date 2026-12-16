@@ -64,6 +64,22 @@ data class VisitEditRoute(
 @Serializable
 data class BatchScheduleRoute(val clientId: Long = 0L)
 
+/** 上门执行页 */
+@Serializable
+data class VisitRunRoute(val visitId: Long)
+
+/**
+ * 水印相机。
+ * checklistItemId ≠ 0：从"需拍照"的检查项进来，拍一张就自动勾上并返回；
+ * catId ≠ 0：默认标记为这只猫。
+ */
+@Serializable
+data class CameraRoute(val visitId: Long, val checklistItemId: Long = 0L, val catId: Long = 0L)
+
+/** 服务报告预览与分享 */
+@Serializable
+data class ReportRoute(val visitId: Long)
+
 // —— 检查清单模板 ——
 
 @Serializable

@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +66,8 @@ fun VisitDetailScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
+    onStartVisit: () -> Unit,
+    onOpenReport: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: VisitDetailViewModel = viewModel {
@@ -159,11 +162,31 @@ fun VisitDetailScreen(
             )
         },
         bottomBar = {
-            if (visit?.status == VisitStatus.PENDING || visit?.status == VisitStatus.IN_PROGRESS) {
-                BottomActionBar(
-                    text = "开始上门",
-                    onClick = { SystemActions.toast(context, "上门执行流程在阶段 4 开放") },
-                )
+            when (visit?.status) {
+                VisitStatus.PENDING -> BottomActionBar(text = "开始上门", onClick = onStartVisit)
+                VisitStatus.IN_PROGRESS -> BottomActionBar(text = "继续上门", onClick = onStartVisit)
+                VisitStatus.COMPLETED -> Surface(tonalElevation = 3.dp) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onStartVisit,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 56.dp),
+                        ) { Text("修改上门记录") }
+                        Button(
+                            onClick = onOpenReport,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 56.dp),
+                        ) { Text("服务报告") }
+                    }
+                }
+                else -> Unit
             }
         },
     ) { padding ->

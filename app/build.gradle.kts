@@ -100,6 +100,12 @@ dependencies {
     // 日历月视图
     implementation(libs.calendar.compose)
 
+    // 水印相机（CameraX）
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+
     // 导航（类型安全路由需要 kotlinx.serialization）
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
