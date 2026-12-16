@@ -57,6 +57,12 @@ data class Visit(
     /** 批量排期生成的同一批单共享一个 seriesId（UUID 字符串）；单独建的为 null */
     val seriesId: String? = null,
     val reportGeneratedAt: Long? = null,
+    /**
+     * 建单时用的检查清单模板；null = 没用模板。
+     * 数据库版本 2 新增（见 DatabaseMigrations.MIGRATION_1_2）。
+     * 用途：待上门的单改了猫，按这个模板重新生成检查项。
+     */
+    val templateId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 )

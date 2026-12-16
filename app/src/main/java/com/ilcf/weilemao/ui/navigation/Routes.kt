@@ -40,3 +40,35 @@ data class AddressEditRoute(val clientId: Long, val addressId: Long = 0L)
 /** catId = 0 → 新建猫；addressId 是新建时默认选中的地址（0 = 自动选第一个） */
 @Serializable
 data class CatEditRoute(val clientId: Long, val catId: Long = 0L, val addressId: Long = 0L)
+
+// —— 上门单 ——
+
+@Serializable
+data class VisitDetailRoute(val visitId: Long)
+
+/**
+ * 新建 / 编辑 / 复制上门单，三选一：
+ * - visitId ≠ 0：编辑这张单
+ * - copyFromId ≠ 0：以这张单为底稿新建一张
+ * - 都是 0：新建。clientId ≠ 0 时预选客户；epochDay ≠ 0 时预选日期（LocalDate.toEpochDay()）
+ */
+@Serializable
+data class VisitEditRoute(
+    val visitId: Long = 0L,
+    val copyFromId: Long = 0L,
+    val clientId: Long = 0L,
+    val epochDay: Long = 0L,
+)
+
+/** 批量排期。clientId = 0 时在页面里选客户 */
+@Serializable
+data class BatchScheduleRoute(val clientId: Long = 0L)
+
+// —— 检查清单模板 ——
+
+@Serializable
+data object TemplateListRoute
+
+/** templateId = 0 → 新建模板 */
+@Serializable
+data class TemplateEditRoute(val templateId: Long = 0L)

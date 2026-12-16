@@ -1,13 +1,156 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.ilcf.weilemao.ui.screen.today
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import com.ilcf.weilemao.ui.components.PlaceholderScreen
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ilcf.weilemao.LocalAppContainer
+import com.ilcf.weilemao.R
+import com.ilcf.weilemao.data.entity.VisitStatus
+import com.ilcf.weilemao.ui.components.HintText
+import com.ilcf.weilemao.ui.components.MapChooserDialog
+import com.ilcf.weilemao.ui.components.VisitCard
+import com.ilcf.weilemao.ui.components.rememberMapNavigationState
+import com.ilcf.weilemao.ui.components.startNavigation
+import com.ilcf.weilemao.util.ConflictDetector
+import com.ilcf.weilemao.util.TimeFormat
+import kotlinx.coroutines.launch
 
-/** 今日页（App 首页）。阶段 3 实现。 */
+/** 今日（App 首页）：打开就能看到今天要去哪几家，两下点击开始导航 */
 @Composable
-fun TodayScreen() {
-    PlaceholderScreen(
-        title = "今日",
-        description = "这里会显示今天要去的每一家：时间、客户、猫数量，以及\"导航\"和\"开始上门\"按钮。",
-    )
+fun TodayScreen(
+    onOpenVisit: (Long) -> Unit,
+    onNewVisit: () -> Unit,
+) {
+    val container = LocalAppContainer.current
+    val viewModel: TodayViewModel = viewModel { TodayViewModel(container.visitDao, container.addressDao) }
+    val items by viewModel.items.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val mapState = rememberMapNavigationState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("今日")
+                        Text(
+                            TimeFormat.dateWithWeekday(viewModel.today),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onNewVisit,
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                text = { Text("新建上门单") },
+            )
+        },
+    ) { padding ->
+        val list = items ?: return@Scaffold
+        val active = list.filter { it.visit.status != VisitStatus.CANCELLED }
+        val done = active.count { it.visit.status == VisitStatus.COMPLETED }
+        val conflicts = ConflictDetector.conflictingIds(list.map { it.visit })
+
+        LazyColumn(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Column(Modifier.padding(bottom = 8.dp)) {
+                    Text(
+                        text = if (active.isEmpty()) "今天没有上门安排" else "已完成 $done / 共 ${active.size} 单",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    if (active.isNotEmpty()) {
+                        LinearProgressIndicator(
+                            progress = { done.toFloat() / active.size },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
+            if (list.isEmpty()) {
+                item { HintText("点右下角「新建上门单」，或去客户页批量排期", center = true) }
+            }
+            items(list, key = { it.visit.id }) { item ->
+                val canAct = item.visit.status == VisitStatus.PENDING || item.visit.status == VisitStatus.IN_PROGRESS
+                VisitCard(
+                    item = item,
+                    conflict = item.visit.id in conflicts,
+                    onClick = { onOpenVisit(item.visit.id) },
+                    actions = if (canAct) {
+                        {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        viewModel.address(item.visit.addressId)?.let {
+                                            startNavigation(context, mapState, it)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 56.dp),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_navigation), contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("导航")
+                            }
+                            OutlinedButton(
+                                onClick = { onOpenVisit(item.visit.id) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 56.dp),
+                            ) {
+                                Text(if (item.visit.status == VisitStatus.IN_PROGRESS) "继续上门" else "开始上门")
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+
+    MapChooserDialog(mapState)
 }

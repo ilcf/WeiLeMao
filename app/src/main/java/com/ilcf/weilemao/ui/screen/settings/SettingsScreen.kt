@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -25,22 +26,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ilcf.weilemao.LocalAppContainer
+import com.ilcf.weilemao.R
+import com.ilcf.weilemao.ui.components.DurationChoice
 import com.ilcf.weilemao.util.SystemActions
 
 /** 设置页 */
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onOpenTemplates: () -> Unit) {
     val container = LocalAppContainer.current
     val viewModel: SettingsViewModel = viewModel {
-        SettingsViewModel(container.checklistDao, container.crashLogger)
+        SettingsViewModel(container.checklistDao, container.settingsRepository, container.crashLogger)
     }
     val templateCount by viewModel.templateCount.collectAsStateWithLifecycle()
+    val defaultDuration by viewModel.defaultDuration.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showCrashLog by remember { mutableStateOf(false) }
 
@@ -55,14 +61,39 @@ fun SettingsScreen() {
         ) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("数据库", style = MaterialTheme.typography.titleMedium)
+                    Text("默认上门时长", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = when (val count = templateCount) {
-                            null -> "正在读取…"
-                            else -> "已就绪，预置检查清单模板 $count 个"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
+                        "新建上门单、批量排期时默认选这个",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    DurationChoice(
+                        selected = defaultDuration,
+                        onSelect = viewModel::setDefaultDuration,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+
+            Card(onClick = onOpenTemplates, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .heightIn(min = 40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("检查清单模板", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = when (val count = templateCount) {
+                                null -> "正在读取…"
+                                else -> "共 $count 个模板"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
                 }
             }
 
@@ -102,7 +133,7 @@ fun SettingsScreen() {
             }
 
             Text(
-                text = "服务人称呼、提醒时间、备份与恢复等设置会在后续阶段加入。",
+                text = "提醒、服务人称呼、备份与恢复等设置会在阶段 5 加入。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

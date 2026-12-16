@@ -17,7 +17,7 @@ kotlinxSerialization = "1.11.0"
 # —— 以下为后续阶段要用的库，这里先登记版本，到对应阶段再在 app 里启用 ——
 camerax = "1.7.0"                # 阶段 4：水印相机
 coil = "3.6.3"                   # 图片加载（阶段 2 已启用）
-# 日历库 com.kizitonwose.calendar:compose 到阶段 3 再核对版本后加入
+calendar = "2.10.1"              # 日历月视图（阶段 3 启用；Maven Central 最新版）
 
 # —— 测试 ——
 junit = "4.13.2"
@@ -54,6 +54,8 @@ androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycl
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+
+calendar-compose = { group = "com.kizitonwose.calendar", name = "compose", version.ref = "calendar" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxJunit" }

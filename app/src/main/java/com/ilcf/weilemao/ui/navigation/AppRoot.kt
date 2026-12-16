@@ -31,7 +31,12 @@ import com.ilcf.weilemao.ui.screen.clients.ClientDetailScreen
 import com.ilcf.weilemao.ui.screen.clients.ClientEditScreen
 import com.ilcf.weilemao.ui.screen.clients.ClientsScreen
 import com.ilcf.weilemao.ui.screen.settings.SettingsScreen
+import com.ilcf.weilemao.ui.screen.templates.TemplateEditScreen
+import com.ilcf.weilemao.ui.screen.templates.TemplateListScreen
 import com.ilcf.weilemao.ui.screen.today.TodayScreen
+import com.ilcf.weilemao.ui.screen.visit.BatchScheduleScreen
+import com.ilcf.weilemao.ui.screen.visit.VisitDetailScreen
+import com.ilcf.weilemao.ui.screen.visit.VisitEditScreen
 
 /** 底部导航栏的一个 tab */
 private data class TopLevelDestination(
@@ -101,9 +106,22 @@ fun AppRoot() {
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
-            composable<TodayRoute> { TodayScreen() }
-            composable<CalendarRoute> { CalendarScreen() }
-            composable<SettingsRoute> { SettingsScreen() }
+            composable<TodayRoute> {
+                TodayScreen(
+                    onOpenVisit = { id -> navController.navigate(VisitDetailRoute(id)) },
+                    onNewVisit = { navController.navigate(VisitEditRoute()) },
+                )
+            }
+            composable<CalendarRoute> {
+                CalendarScreen(
+                    onOpenVisit = { id -> navController.navigate(VisitDetailRoute(id)) },
+                    onNewVisit = { date -> navController.navigate(VisitEditRoute(epochDay = date.toEpochDay())) },
+                    onBatchSchedule = { navController.navigate(BatchScheduleRoute()) },
+                )
+            }
+            composable<SettingsRoute> {
+                SettingsScreen(onOpenTemplates = { navController.navigate(TemplateListRoute) })
+            }
 
             composable<ClientsRoute> {
                 ClientsScreen(
@@ -128,6 +146,9 @@ fun AppRoot() {
                     onEditCat = { catId ->
                         navController.navigate(CatEditRoute(route.clientId, catId = catId))
                     },
+                    onOpenVisit = { visitId -> navController.navigate(VisitDetailRoute(visitId)) },
+                    onNewVisit = { navController.navigate(VisitEditRoute(clientId = route.clientId)) },
+                    onBatchSchedule = { navController.navigate(BatchScheduleRoute(route.clientId)) },
                 )
             }
 
@@ -164,6 +185,65 @@ fun AppRoot() {
                     clientId = route.clientId,
                     catId = route.catId,
                     initialAddressId = route.addressId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            // —— 上门单 ——
+
+            composable<VisitDetailRoute> { entry ->
+                val route = entry.toRoute<VisitDetailRoute>()
+                VisitDetailScreen(
+                    visitId = route.visitId,
+                    onBack = { navController.popBackStack() },
+                    onEdit = { navController.navigate(VisitEditRoute(visitId = route.visitId)) },
+                    onCopy = { navController.navigate(VisitEditRoute(copyFromId = route.visitId)) },
+                )
+            }
+
+            composable<VisitEditRoute> { entry ->
+                val route = entry.toRoute<VisitEditRoute>()
+                VisitEditScreen(
+                    visitId = route.visitId,
+                    copyFromId = route.copyFromId,
+                    initialClientId = route.clientId,
+                    initialEpochDay = route.epochDay,
+                    onBack = { navController.popBackStack() },
+                    onSaved = { savedId, isNew ->
+                        if (isNew) {
+                            // 新建/复制的单：保存后进详情页，编辑页从返回栈去掉
+                            navController.navigate(VisitDetailRoute(savedId)) {
+                                popUpTo<VisitEditRoute> { inclusive = true }
+                            }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
+
+            composable<BatchScheduleRoute> { entry ->
+                val route = entry.toRoute<BatchScheduleRoute>()
+                BatchScheduleScreen(
+                    initialClientId = route.clientId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            // —— 模板 ——
+
+            composable<TemplateListRoute> {
+                TemplateListScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenTemplate = { id -> navController.navigate(TemplateEditRoute(id)) },
+                    onCreateTemplate = { navController.navigate(TemplateEditRoute()) },
+                )
+            }
+
+            composable<TemplateEditRoute> { entry ->
+                val route = entry.toRoute<TemplateEditRoute>()
+                TemplateEditScreen(
+                    templateId = route.templateId,
                     onBack = { navController.popBackStack() },
                 )
             }

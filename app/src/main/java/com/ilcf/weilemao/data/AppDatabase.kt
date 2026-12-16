@@ -45,7 +45,8 @@ import com.ilcf.weilemao.data.entity.VisitChecklistItem
         CatVisitStatus::class,
         AppSetting::class,
     ],
-    version = 1,
+    // 版本历史：1 = 阶段 1 初版；2 = 阶段 3，visits 加 templateId
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

@@ -53,6 +53,8 @@ import com.ilcf.weilemao.ui.components.HintText
 import com.ilcf.weilemao.ui.components.MapChooserDialog
 import com.ilcf.weilemao.ui.components.MessageDialog
 import com.ilcf.weilemao.ui.components.SectionHeader
+import com.ilcf.weilemao.ui.components.StatusTag
+import androidx.compose.foundation.clickable
 import com.ilcf.weilemao.ui.components.rememberMapNavigationState
 import com.ilcf.weilemao.ui.components.startNavigation
 import com.ilcf.weilemao.util.SystemActions
@@ -68,6 +70,9 @@ fun ClientDetailScreen(
     onEditAddress: (Long) -> Unit,
     onAddCat: (addressId: Long) -> Unit,
     onEditCat: (Long) -> Unit,
+    onOpenVisit: (Long) -> Unit,
+    onNewVisit: () -> Unit,
+    onBatchSchedule: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: ClientDetailViewModel = viewModel {
@@ -207,19 +212,44 @@ fun ClientDetailScreen(
                 }
             }
 
-            // —— 上门记录 ——
-            item { SectionHeader(title = "上门记录") }
+            // —— 上门单 ——
+            item { SectionHeader(title = "上门单") }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onNewVisit,
+                        enabled = state.addresses.isNotEmpty(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp),
+                    ) { Text("新建上门单") }
+                    OutlinedButton(
+                        onClick = onBatchSchedule,
+                        enabled = state.addresses.isNotEmpty(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp),
+                    ) { Text("批量排期") }
+                }
+            }
             if (state.visits.isEmpty()) {
-                item { HintText("还没有上门记录") }
+                item { HintText("还没有上门单") }
             }
             items(state.visits, key = { "visit-${it.id}" }) { visit ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clickable { onOpenVisit(visit.id) }
+                        .heightIn(min = 48.dp)
                         .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(TimeFormat.short(visit.plannedStart), modifier = Modifier.weight(1f))
-                    Text(visit.status.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        TimeFormat.dateWithWeekday(TimeFormat.toLocalDate(visit.plannedStart)) +
+                            "  " + TimeFormat.time(visit.plannedStart),
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusTag(visit.status)
                 }
             }
         }

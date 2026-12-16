@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.ilcf.weilemao.data.AppDatabase
 import com.ilcf.weilemao.data.ProfileRepository
+import com.ilcf.weilemao.data.SettingsRepository
+import com.ilcf.weilemao.data.TemplateRepository
+import com.ilcf.weilemao.data.VisitRepository
 import com.ilcf.weilemao.data.dao.AddressDao
 import com.ilcf.weilemao.data.dao.CatDao
 import com.ilcf.weilemao.data.dao.CatVisitStatusDao
@@ -42,6 +45,9 @@ class AppContainer(context: Context) {
     val crashLogger: CrashLogger = CrashLogger(appContext)
 
     val profileRepository: ProfileRepository by lazy { ProfileRepository(database, photoStorage) }
+    val visitRepository: VisitRepository by lazy { VisitRepository(database) }
+    val templateRepository: TemplateRepository by lazy { TemplateRepository(database) }
+    val settingsRepository: SettingsRepository by lazy { SettingsRepository(settingDao) }
 }
 
 /**

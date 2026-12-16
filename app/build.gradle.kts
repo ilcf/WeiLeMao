@@ -97,6 +97,9 @@ dependencies {
     // 图片加载（显示猫咪照片、缩略图）
     implementation(libs.coil.compose)
 
+    // 日历月视图
+    implementation(libs.calendar.compose)
+
     // 导航（类型安全路由需要 kotlinx.serialization）
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
