@@ -3,6 +3,7 @@ package com.ilcf.weilemao.ui.screen.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ilcf.weilemao.data.SettingsRepository
+import com.ilcf.weilemao.data.VisitRepository
 import com.ilcf.weilemao.data.dao.AddressDao
 import com.ilcf.weilemao.data.dao.ClientDao
 import com.ilcf.weilemao.data.dao.KeyReturnItem
@@ -24,6 +25,7 @@ class TodayViewModel(
     private val addressDao: AddressDao,
     clientDao: ClientDao,
     settingsRepository: SettingsRepository,
+    private val visitRepository: VisitRepository,
 ) : ViewModel() {
 
     val today: LocalDate = LocalDate.now()
@@ -59,6 +61,15 @@ class TodayViewModel(
 
     /** 点"导航"时才去查完整地址（要坐标） */
     suspend fun address(addressId: Long): Address? = addressDao.getById(addressId)
+
+    // 长按卡片的操作（和详情页一样：取消 / 恢复）
+    fun cancelVisit(visitId: Long) {
+        viewModelScope.launch { visitRepository.cancelVisit(visitId) }
+    }
+
+    fun restoreVisit(visitId: Long) {
+        viewModelScope.launch { visitRepository.restoreVisit(visitId) }
+    }
 
     fun markKeyReturned(addressId: Long) {
         viewModelScope.launch { addressDao.setKeyStatus(addressId, KeyStatus.RETURNED, System.currentTimeMillis()) }

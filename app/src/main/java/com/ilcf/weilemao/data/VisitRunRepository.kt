@@ -36,6 +36,14 @@ class VisitRunRepository(
         }
     }
 
+    /** 取消这次上门（已记录的内容保留，之后可以在详情页恢复） */
+    suspend fun cancel(visitId: Long) {
+        val visit = visitDao.getById(visitId) ?: return
+        if (visit.status == VisitStatus.PENDING || visit.status == VisitStatus.IN_PROGRESS) {
+            visitDao.update(visit.copy(status = VisitStatus.CANCELLED, updatedAt = now()))
+        }
+    }
+
     /**
      * 撤回为待上门（手滑点错"开始上门"时用）。
      * 只有什么都还没记录时才允许：没打卡、没勾任何项、没填猫咪状态、没拍照。返回是否撤回成功。

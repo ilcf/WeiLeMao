@@ -117,9 +117,13 @@ class VisitRepository(private val database: AppDatabase) {
     }
 
     /** 取消（只有待上门的能取消）。记录保留，不删除 */
+    /**
+     * 取消一张单（待上门、进行中都可以）。单不删除，显示为"已取消"，之后可以恢复。
+     * 进行中的单取消后，已经记录的打卡、勾选、照片都保留；恢复后变回"待上门"，再点开始上门接着记。
+     */
     suspend fun cancelVisit(visitId: Long) {
         val visit = visitDao.getById(visitId) ?: return
-        if (visit.status == VisitStatus.PENDING) {
+        if (visit.status == VisitStatus.PENDING || visit.status == VisitStatus.IN_PROGRESS) {
             visitDao.update(visit.copy(status = VisitStatus.CANCELLED, updatedAt = now()))
         }
     }

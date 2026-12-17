@@ -1,8 +1,10 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.ilcf.weilemao.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +41,8 @@ fun VisitCard(
     conflict: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 长按（今日页弹出复制 / 取消）；不传就没有长按 */
+    onLongClick: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val visit = item.visit
@@ -49,7 +54,14 @@ fun VisitCard(
     }
     val mainColor = if (cancelled) MaterialTheme.colorScheme.outline else Color.Unspecified
 
-    Card(onClick = onClick, colors = colors, modifier = modifier.fillMaxWidth()) {
+    // Card 自带的 onClick 不支持长按，所以改用 combinedClickable（点击 + 长按）
+    Card(
+        colors = colors,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(CardDefaults.shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

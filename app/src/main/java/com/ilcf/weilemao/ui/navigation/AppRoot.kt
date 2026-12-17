@@ -38,6 +38,7 @@ import com.ilcf.weilemao.R
 import com.ilcf.weilemao.ui.screen.address.AddressEditScreen
 import com.ilcf.weilemao.ui.screen.backup.BackupScreen
 import com.ilcf.weilemao.util.PermissionStatus
+import com.ilcf.weilemao.util.SystemActions
 import com.ilcf.weilemao.ui.screen.camera.WatermarkCameraScreen
 import com.ilcf.weilemao.ui.screen.report.ReportScreen
 import com.ilcf.weilemao.ui.screen.visitrun.VisitRunScreen
@@ -173,6 +174,7 @@ fun AppRoot(
                     onNewVisit = { navController.navigate(VisitEditRoute()) },
                     onOpenSettings = { navController.navigateToTab(SettingsRoute) },
                     onOpenBackup = { navController.navigate(BackupRoute) },
+                    onCopyVisit = { id -> navController.navigate(VisitEditRoute(copyFromId = id)) },
                 )
             }
             composable<CalendarRoute> {
@@ -329,15 +331,11 @@ fun AppRoot(
                     initialClientId = route.clientId,
                     initialEpochDay = route.epochDay,
                     onBack = { navController.popBackStack() },
-                    onSaved = { savedId, isNew ->
-                        if (isNew) {
-                            // 新建/复制的单：保存后进详情页，编辑页从返回栈去掉
-                            navController.navigate(VisitDetailRoute(savedId)) {
-                                popUpTo<VisitEditRoute> { inclusive = true }
-                            }
-                        } else {
-                            navController.popBackStack()
-                        }
+                    onSaved = { _, isNew ->
+                        // 保存后都回到进来之前的页面（从今日页新建就回今日页）。
+                        // 以前新建完会停在详情页，底部就是「开始上门」，很容易误触
+                        if (isNew) SystemActions.toast(context, "已保存")
+                        navController.popBackStack()
                     },
                 )
             }

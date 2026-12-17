@@ -250,8 +250,15 @@ class VisitRunViewModel(
             if (runRepository.revertToPending(visitId)) {
                 onReverted()
             } else {
-                message = "已经有记录了，不能撤回。不打算上门的话，可以去详情页取消这张单。"
+                message = "已经有记录了，不能撤回。不打算上门的话，点 ⋮ 里的「取消这次上门」。"
             }
+        }
+    }
+
+    fun cancel(onCancelled: () -> Unit) {
+        viewModelScope.launch {
+            runRepository.cancel(visitId)
+            onCancelled()
         }
     }
 

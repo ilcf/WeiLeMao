@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,13 +41,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ilcf.weilemao.LocalAppContainer
 import com.ilcf.weilemao.R
+import com.ilcf.weilemao.data.dao.VisitListItem
 import com.ilcf.weilemao.data.entity.VisitStatus
+import com.ilcf.weilemao.ui.components.ConfirmDialog
 import com.ilcf.weilemao.ui.components.HintText
 import com.ilcf.weilemao.ui.components.MapChooserDialog
 import com.ilcf.weilemao.ui.components.NoticeBanner
 import com.ilcf.weilemao.ui.components.VisitCard
 import com.ilcf.weilemao.ui.components.rememberMapNavigationState
 import com.ilcf.weilemao.ui.components.startNavigation
+import com.ilcf.weilemao.ui.screen.visit.cancelConfirmText
 import com.ilcf.weilemao.util.ConflictDetector
 import com.ilcf.weilemao.util.PermissionStatus
 import com.ilcf.weilemao.util.TimeFormat
@@ -59,10 +64,17 @@ fun TodayScreen(
     onNewVisit: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBackup: () -> Unit,
+    onCopyVisit: (visitId: Long) -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: TodayViewModel = viewModel {
-        TodayViewModel(container.visitDao, container.addressDao, container.clientDao, container.settingsRepository)
+        TodayViewModel(
+            container.visitDao,
+            container.addressDao,
+            container.clientDao,
+            container.settingsRepository,
+            container.visitRepository,
+        )
     }
     val items by viewModel.items.collectAsStateWithLifecycle()
     val keysToReturn by viewModel.keysToReturn.collectAsStateWithLifecycle()
@@ -70,6 +82,10 @@ fun TodayScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mapState = rememberMapNavigationState()
+
+    // 长按了哪张单（弹出复制 / 取消菜单）；确认取消哪张
+    var menuFor by remember { mutableStateOf<VisitListItem?>(null) }
+    var confirmCancelFor by remember { mutableStateOf<VisitListItem?>(null) }
 
     // 每次回到这个页面（比如从系统设置里改完权限回来）都重新查一下权限
     var permissions by remember { mutableStateOf(PermissionStatus.check(context)) }
@@ -157,6 +173,8 @@ fun TodayScreen(
             }
             if (list.isEmpty()) {
                 item { HintText("点右下角「新建上门单」，或去客户页批量排期", center = true) }
+            } else {
+                item { HintText("长按单子可以复制、取消") }
             }
             items(list, key = { it.visit.id }) { item ->
                 val canAct = item.visit.status == VisitStatus.PENDING || item.visit.status == VisitStatus.IN_PROGRESS
@@ -164,6 +182,7 @@ fun TodayScreen(
                     item = item,
                     conflict = item.visit.id in conflicts,
                     onClick = { onOpenVisit(item.visit.id) },
+                    onLongClick = { menuFor = item },
                     actions = if (canAct) {
                         {
                             Button(
@@ -200,4 +219,58 @@ fun TodayScreen(
     }
 
     MapChooserDialog(mapState)
+
+    // 长按菜单：和详情页右上角 ⋮ 里的一样
+    menuFor?.let { item ->
+        val status = item.visit.status
+        AlertDialog(
+            onDismissRequest = { menuFor = null },
+            title = { Text("${TimeFormat.time(item.visit.plannedStart)} ${item.clientName}") },
+            text = {
+                Column {
+                    MenuOption("复制这张单") {
+                        menuFor = null
+                        onCopyVisit(item.visit.id)
+                    }
+                    if (status == VisitStatus.PENDING || status == VisitStatus.IN_PROGRESS) {
+                        MenuOption("取消这张单") {
+                            menuFor = null
+                            confirmCancelFor = item
+                        }
+                    }
+                    if (status == VisitStatus.CANCELLED) {
+                        MenuOption("恢复为待上门") {
+                            menuFor = null
+                            viewModel.restoreVisit(item.visit.id)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { menuFor = null }) { Text("关闭") } },
+        )
+    }
+
+    confirmCancelFor?.let { item ->
+        ConfirmDialog(
+            title = "取消这张单？",
+            text = cancelConfirmText(inProgress = item.visit.status == VisitStatus.IN_PROGRESS),
+            confirmText = "取消这张单",
+            onConfirm = {
+                confirmCancelFor = null
+                viewModel.cancelVisit(item.visit.id)
+            },
+            onDismiss = { confirmCancelFor = null },
+        )
+    }
+}
+
+/** 长按菜单里的一行（整行可点，够大，单手好按） */
+@Composable
+private fun MenuOption(text: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp),
+    ) { Text(text, style = MaterialTheme.typography.titleMedium) }
 }

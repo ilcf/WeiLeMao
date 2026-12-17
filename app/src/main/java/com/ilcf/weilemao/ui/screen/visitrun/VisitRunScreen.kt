@@ -62,6 +62,7 @@ import com.ilcf.weilemao.ui.components.ChoiceChips
 import com.ilcf.weilemao.ui.components.ConfirmDialog
 import com.ilcf.weilemao.ui.components.FieldLabel
 import com.ilcf.weilemao.ui.components.HintText
+import com.ilcf.weilemao.ui.screen.visit.cancelConfirmText
 import com.ilcf.weilemao.ui.components.PhotoViewer
 import com.ilcf.weilemao.ui.components.ViewerButton
 import com.ilcf.weilemao.ui.components.VisitPhotoThumb
@@ -107,6 +108,7 @@ fun VisitRunScreen(
     val mapState = rememberMapNavigationState()
     var menuOpen by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
+    var confirmCancel by remember { mutableStateOf(false) }
     // 全屏看图：当前看第几张（null = 没打开）；标记猫的小弹窗
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var tagFor by remember { mutableStateOf<Photo?>(null) }
@@ -145,6 +147,13 @@ fun VisitRunScreen(
                                     onClick = {
                                         menuOpen = false
                                         viewModel.revert(onReverted = onBack)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("取消这次上门") },
+                                    onClick = {
+                                        menuOpen = false
+                                        confirmCancel = true
                                     },
                                 )
                             }
@@ -352,6 +361,19 @@ fun VisitRunScreen(
     MapChooserDialog(mapState)
 
     // 结束上门：有没勾的项或没填的猫，提醒一下，但允许强制结束
+    if (confirmCancel) {
+        ConfirmDialog(
+            title = "取消这次上门？",
+            text = cancelConfirmText(inProgress = true),
+            confirmText = "取消这次上门",
+            onConfirm = {
+                confirmCancel = false
+                viewModel.cancel(onCancelled = onBack)
+            },
+            onDismiss = { confirmCancel = false },
+        )
+    }
+
     if (confirmFinish) {
         val unfinished = state.checklist.filter { !it.isDone }
         val unfilledCats = state.cats.filter { !StatusText.isFilled(state.statuses[it.id]) }

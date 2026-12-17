@@ -106,6 +106,7 @@ fun VisitDetailScreen(
     val visit = state.visit
     val catNames = state.cats.associate { it.id to it.name }
     val pending = visit?.status == VisitStatus.PENDING
+    val inProgress = visit?.status == VisitStatus.IN_PROGRESS
     val hasSeriesActions = visit?.seriesId != null && state.pendingInSeries.isNotEmpty()
 
     Scaffold(
@@ -131,7 +132,7 @@ fun VisitDetailScreen(
                                     onCopy()
                                 },
                             )
-                            if (pending) {
+                            if (pending || inProgress) {
                                 DropdownMenuItem(
                                     text = { Text("取消这张单") },
                                     onClick = {
@@ -366,7 +367,7 @@ fun VisitDetailScreen(
     if (confirmCancel) {
         ConfirmDialog(
             title = "取消这张单？",
-            text = "单会保留，显示为「已取消」，之后可以恢复。",
+            text = cancelConfirmText(inProgress),
             confirmText = "取消这张单",
             onConfirm = {
                 confirmCancel = false
@@ -453,3 +454,11 @@ private fun ChangeSeriesTimeDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }
+
+/** 取消确认的文字：进行中的单多一句"记录会保留"（今日页长按取消也用） */
+fun cancelConfirmText(inProgress: Boolean): String =
+    if (inProgress) {
+        "这张单已经开始了。取消后，已经记录的打卡、勾选、照片都会保留，单显示为「已取消」，之后可以恢复。"
+    } else {
+        "单会保留，显示为「已取消」，之后可以恢复。"
+    }
