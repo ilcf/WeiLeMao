@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ilcf.weilemao.data.VisitRepository
 import com.ilcf.weilemao.data.VisitRunRepository
 import com.ilcf.weilemao.data.dao.AddressDao
 import com.ilcf.weilemao.data.dao.CatDao
@@ -74,6 +75,7 @@ class VisitRunViewModel(
     private val photoStorage: PhotoStorage,
     private val locationHelper: LocationHelper,
     private val notificationHelper: NotificationHelper,
+    private val visitRepository: VisitRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<VisitRunUiState> = visitDao.observeById(visitId)
@@ -253,6 +255,11 @@ class VisitRunViewModel(
                 message = "已经有记录了，不能撤回。不打算上门的话，点 ⋮ 里的「取消这次上门」。"
             }
         }
+    }
+
+    /** 彻底删除。删完页面会自动返回（visit 变成 null） */
+    fun delete() {
+        viewModelScope.launch { visitRepository.deleteVisit(visitId) }
     }
 
     fun cancel(onCancelled: () -> Unit) {

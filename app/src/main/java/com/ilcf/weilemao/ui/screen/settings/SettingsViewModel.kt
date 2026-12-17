@@ -7,9 +7,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ilcf.weilemao.data.SettingsRepository
 import com.ilcf.weilemao.data.dao.ChecklistDao
+import com.ilcf.weilemao.data.dao.PhotoDao
 import com.ilcf.weilemao.util.CrashLogger
+import com.ilcf.weilemao.util.PhotoStorage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -23,7 +27,17 @@ class SettingsViewModel(
     checklistDao: ChecklistDao,
     private val settingsRepository: SettingsRepository,
     private val crashLogger: CrashLogger,
+    photoDao: PhotoDao,
+    photoStorage: PhotoStorage,
 ) : ViewModel() {
+
+    /** 照片管理入口的副标题：「123 张，约 80 MB」 */
+    val photoStats: StateFlow<String> = photoDao.observeAllPaths()
+        .map { paths ->
+            if (paths.isEmpty()) "还没有上门照片" else "${paths.size} 张，约 ${PhotoStorage.formatSize(photoStorage.totalBytes(paths))}"
+        }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     /** 模板数量。null 表示还没查完 */
     val templateCount: StateFlow<Int?> = checklistDao.observeTemplates()

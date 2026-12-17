@@ -53,7 +53,7 @@ class AppContainer(context: Context) {
     val crashLogger: CrashLogger = CrashLogger(appContext)
 
     val profileRepository: ProfileRepository by lazy { ProfileRepository(database, photoStorage) }
-    val visitRepository: VisitRepository by lazy { VisitRepository(database) }
+    val visitRepository: VisitRepository by lazy { VisitRepository(database, photoStorage) }
     val templateRepository: TemplateRepository by lazy { TemplateRepository(database) }
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(settingDao) }
     val visitRunRepository: VisitRunRepository by lazy { VisitRunRepository(database, photoStorage) }

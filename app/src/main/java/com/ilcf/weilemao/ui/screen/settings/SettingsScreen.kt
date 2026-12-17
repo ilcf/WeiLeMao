@@ -45,11 +45,22 @@ import com.ilcf.weilemao.util.TimeFormat
 
 /** 设置页 */
 @Composable
-fun SettingsScreen(onOpenTemplates: () -> Unit, onOpenBackup: () -> Unit) {
+fun SettingsScreen(
+    onOpenTemplates: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenPhotos: () -> Unit,
+) {
     val container = LocalAppContainer.current
     val viewModel: SettingsViewModel = viewModel {
-        SettingsViewModel(container.checklistDao, container.settingsRepository, container.crashLogger)
+        SettingsViewModel(
+            container.checklistDao,
+            container.settingsRepository,
+            container.crashLogger,
+            container.photoDao,
+            container.photoStorage,
+        )
     }
+    val photoStats by viewModel.photoStats.collectAsStateWithLifecycle()
     val templateCount by viewModel.templateCount.collectAsStateWithLifecycle()
     val defaultDuration by viewModel.defaultDuration.collectAsStateWithLifecycle()
     val remindMinutes by viewModel.remindMinutes.collectAsStateWithLifecycle()
@@ -115,6 +126,25 @@ fun SettingsScreen(onOpenTemplates: () -> Unit, onOpenBackup: () -> Unit) {
                         Text("备份与恢复", style = MaterialTheme.typography.titleMedium)
                         Text(
                             text = lastBackupAt?.let { "上次备份：${TimeFormat.full(it)}" } ?: "还没备份过",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+                }
+            }
+
+            Card(onClick = onOpenPhotos, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .heightIn(min = 40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("照片管理", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = photoStats.ifBlank { "App 里的上门照片" } + "，可批量存相册、删除",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

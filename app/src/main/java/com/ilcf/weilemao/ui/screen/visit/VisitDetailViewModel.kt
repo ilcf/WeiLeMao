@@ -118,6 +118,11 @@ class VisitDetailViewModel(
         viewModelScope.launch { visitRepository.cancelVisit(id) }
     }
 
+    /** 彻底删除。删完 visit 变成 null，页面会自动返回 */
+    fun delete() {
+        viewModelScope.launch { visitRepository.deleteVisit(id) }
+    }
+
     fun restore() {
         viewModelScope.launch { visitRepository.restoreVisit(id) }
     }

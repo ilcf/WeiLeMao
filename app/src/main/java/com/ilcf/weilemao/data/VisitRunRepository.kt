@@ -131,6 +131,13 @@ class VisitRunRepository(
         photoStorage.delete(photo.filePath)
     }
 
+    /** 批量删照片（照片管理页）：记录和 App 里的文件一起删；相册里的那份不动 */
+    suspend fun deletePhotos(photos: List<Photo>) {
+        if (photos.isEmpty()) return
+        photos.map { it.id }.chunked(500).forEach { photoDao.deleteByIds(it) }
+        photos.forEach { photoStorage.delete(it.filePath) }
+    }
+
     /**
      * 结束上门：记离开时间，状态 → 已完成。
      * 已完成的单回来修改后再"结束"，不覆盖原来的离开时间。

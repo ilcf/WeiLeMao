@@ -134,4 +134,8 @@ interface VisitDao {
     /** 这个地址还有几张待上门/进行中的单（判断是不是"最后一张"） */
     @Query("SELECT COUNT(*) FROM visits WHERE addressId = :addressId AND status IN ('PENDING', 'IN_PROGRESS')")
     suspend fun countActiveByAddress(addressId: Long): Int
+
+    /** 彻底删除一张单。检查项、猫咪状态、照片记录会被外键一起删掉（CASCADE）；照片文件要调用方自己删 */
+    @Query("DELETE FROM visits WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

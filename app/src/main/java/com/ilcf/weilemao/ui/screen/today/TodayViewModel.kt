@@ -67,6 +67,10 @@ class TodayViewModel(
         viewModelScope.launch { visitRepository.cancelVisit(visitId) }
     }
 
+    fun deleteVisit(visitId: Long) {
+        viewModelScope.launch { visitRepository.deleteVisit(visitId) }
+    }
+
     fun restoreVisit(visitId: Long) {
         viewModelScope.launch { visitRepository.restoreVisit(visitId) }
     }

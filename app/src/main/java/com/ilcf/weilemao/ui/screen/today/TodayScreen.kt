@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ import com.ilcf.weilemao.ui.components.VisitCard
 import com.ilcf.weilemao.ui.components.rememberMapNavigationState
 import com.ilcf.weilemao.ui.components.startNavigation
 import com.ilcf.weilemao.ui.screen.visit.cancelConfirmText
+import com.ilcf.weilemao.ui.screen.visit.deleteConfirmText
 import com.ilcf.weilemao.util.ConflictDetector
 import com.ilcf.weilemao.util.PermissionStatus
 import com.ilcf.weilemao.util.TimeFormat
@@ -86,6 +88,7 @@ fun TodayScreen(
     // 长按了哪张单（弹出复制 / 取消菜单）；确认取消哪张
     var menuFor by remember { mutableStateOf<VisitListItem?>(null) }
     var confirmCancelFor by remember { mutableStateOf<VisitListItem?>(null) }
+    var confirmDeleteFor by remember { mutableStateOf<VisitListItem?>(null) }
 
     // 每次回到这个页面（比如从系统设置里改完权限回来）都重新查一下权限
     var permissions by remember { mutableStateOf(PermissionStatus.check(context)) }
@@ -174,7 +177,7 @@ fun TodayScreen(
             if (list.isEmpty()) {
                 item { HintText("点右下角「新建上门单」，或去客户页批量排期", center = true) }
             } else {
-                item { HintText("长按单子可以复制、取消") }
+                item { HintText("长按单子可以复制、取消、删除") }
             }
             items(list, key = { it.visit.id }) { item ->
                 val canAct = item.visit.status == VisitStatus.PENDING || item.visit.status == VisitStatus.IN_PROGRESS
@@ -244,9 +247,26 @@ fun TodayScreen(
                             viewModel.restoreVisit(item.visit.id)
                         }
                     }
+                    MenuOption("删除这张单", danger = true) {
+                        menuFor = null
+                        confirmDeleteFor = item
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { menuFor = null }) { Text("关闭") } },
+        )
+    }
+
+    confirmDeleteFor?.let { item ->
+        ConfirmDialog(
+            title = "删除这张单？",
+            text = deleteConfirmText(item.visit.status),
+            confirmText = "删除",
+            onConfirm = {
+                confirmDeleteFor = null
+                viewModel.deleteVisit(item.visit.id)
+            },
+            onDismiss = { confirmDeleteFor = null },
         )
     }
 
@@ -266,11 +286,17 @@ fun TodayScreen(
 
 /** 长按菜单里的一行（整行可点，够大，单手好按） */
 @Composable
-private fun MenuOption(text: String, onClick: () -> Unit) {
+private fun MenuOption(text: String, danger: Boolean = false, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp),
-    ) { Text(text, style = MaterialTheme.typography.titleMedium) }
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified,
+        )
+    }
 }

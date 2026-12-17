@@ -63,6 +63,7 @@ import com.ilcf.weilemao.ui.components.ConfirmDialog
 import com.ilcf.weilemao.ui.components.FieldLabel
 import com.ilcf.weilemao.ui.components.HintText
 import com.ilcf.weilemao.ui.screen.visit.cancelConfirmText
+import com.ilcf.weilemao.ui.screen.visit.deleteConfirmText
 import com.ilcf.weilemao.ui.components.PhotoViewer
 import com.ilcf.weilemao.ui.components.ViewerButton
 import com.ilcf.weilemao.ui.components.VisitPhotoThumb
@@ -101,6 +102,7 @@ fun VisitRunScreen(
             photoStorage = container.photoStorage,
             locationHelper = container.locationHelper,
             notificationHelper = container.notificationHelper,
+            visitRepository = container.visitRepository,
         )
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -109,6 +111,7 @@ fun VisitRunScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmCancel by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     // 全屏看图：当前看第几张（null = 没打开）；标记猫的小弹窗
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var tagFor by remember { mutableStateOf<Photo?>(null) }
@@ -136,24 +139,33 @@ fun VisitRunScreen(
                 title = state.client?.name.orEmpty(),
                 onBack = onBack,
                 actions = {
-                    if (inProgress) {
+                    if (visit != null) {
                         Box {
                             IconButton(onClick = { menuOpen = true }) {
                                 Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "更多")
                             }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                if (inProgress) {
+                                    DropdownMenuItem(
+                                        text = { Text("撤回为待上门") },
+                                        onClick = {
+                                            menuOpen = false
+                                            viewModel.revert(onReverted = onBack)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("取消这次上门") },
+                                        onClick = {
+                                            menuOpen = false
+                                            confirmCancel = true
+                                        },
+                                    )
+                                }
                                 DropdownMenuItem(
-                                    text = { Text("撤回为待上门") },
+                                    text = { Text("删除这张单", color = MaterialTheme.colorScheme.error) },
                                     onClick = {
                                         menuOpen = false
-                                        viewModel.revert(onReverted = onBack)
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("取消这次上门") },
-                                    onClick = {
-                                        menuOpen = false
-                                        confirmCancel = true
+                                        confirmDelete = true
                                     },
                                 )
                             }
@@ -361,6 +373,20 @@ fun VisitRunScreen(
     MapChooserDialog(mapState)
 
     // 结束上门：有没勾的项或没填的猫，提醒一下，但允许强制结束
+    val visitForDelete = state.visit
+    if (confirmDelete && visitForDelete != null) {
+        ConfirmDialog(
+            title = "删除这张单？",
+            text = deleteConfirmText(visitForDelete.status),
+            confirmText = "删除",
+            onConfirm = {
+                confirmDelete = false
+                viewModel.delete()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+
     if (confirmCancel) {
         ConfirmDialog(
             title = "取消这次上门？",

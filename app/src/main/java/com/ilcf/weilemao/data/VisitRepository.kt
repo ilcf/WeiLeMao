@@ -7,6 +7,7 @@ import com.ilcf.weilemao.data.entity.ChecklistTemplateItem
 import com.ilcf.weilemao.data.entity.Visit
 import com.ilcf.weilemao.data.entity.VisitChecklistItem
 import com.ilcf.weilemao.data.entity.VisitStatus
+import com.ilcf.weilemao.util.PhotoStorage
 import com.ilcf.weilemao.util.TimeFormat
 import java.time.LocalTime
 
@@ -29,7 +30,10 @@ data class VisitInput(
  * 2. 每只猫一行空的 cat_visit_status（现场再填状态；这张表也记录了"这张单有哪几只猫"）
  * 3. 从模板复制出检查项；"按猫展开"的条目每只猫一条，如"花花：添干粮"
  */
-class VisitRepository(private val database: AppDatabase) {
+class VisitRepository(
+    private val database: AppDatabase,
+    private val photoStorage: PhotoStorage,
+) {
 
     private val visitDao = database.visitDao()
     private val catDao = database.catDao()
@@ -126,6 +130,17 @@ class VisitRepository(private val database: AppDatabase) {
         if (visit.status == VisitStatus.PENDING || visit.status == VisitStatus.IN_PROGRESS) {
             visitDao.update(visit.copy(status = VisitStatus.CANCELLED, updatedAt = now()))
         }
+    }
+
+    /**
+     * 彻底删除一张单（任何状态都可以）：单、检查项、猫咪状态、照片记录、App 里的照片文件全部删掉，不能恢复。
+     * 已经存到手机相册的照片不受影响。
+     */
+    suspend fun deleteVisit(visitId: Long) {
+        val photos = database.photoDao().getByVisit(visitId)
+        database.withTransaction { visitDao.deleteById(visitId) }
+        // 数据库删成功了再删文件；反过来的话，删库失败会留下"有记录没文件"的照片
+        photos.forEach { photoStorage.delete(it.filePath) }
     }
 
     /** 误点取消了，恢复成待上门 */

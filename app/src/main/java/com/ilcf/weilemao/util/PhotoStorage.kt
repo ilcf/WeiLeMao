@@ -35,6 +35,10 @@ class PhotoStorage(private val context: Context) {
         runCatching { resolve(relativePath).delete() }
     }
 
+    /** 一批照片文件一共占多少字节（找不到的文件算 0） */
+    fun totalBytes(relativePaths: Collection<String>): Long =
+        relativePaths.sumOf { runCatching { resolve(it).length() }.getOrDefault(0L) }
+
     // —— 猫咪档案照 ——
 
     /** 相册选的图 → 猫咪档案照（不加水印）。成功返回相对路径 */
@@ -167,6 +171,14 @@ class PhotoStorage(private val context: Context) {
     }
 
     companion object {
+        /** 字节数 → "123 MB" 这种给人看的文字 */
+        fun formatSize(bytes: Long): String = when {
+            bytes >= 1024L * 1024 * 1024 -> "%.1f GB".format(java.util.Locale.US, bytes / (1024.0 * 1024 * 1024))
+            bytes >= 1024L * 1024 -> "${bytes / (1024 * 1024)} MB"
+            bytes >= 1024L -> "${bytes / 1024} KB"
+            else -> "$bytes B"
+        }
+
         private const val TAG = "PhotoStorage"
         private const val MAX_EDGE = 2048
         private const val JPEG_QUALITY = 85

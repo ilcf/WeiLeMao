@@ -36,6 +36,11 @@ data class BackupData(
     /** 导出时的数据库版本（和 version.txt 一致） */
     val databaseVersion: Int,
     val exportedAt: Long,
+    /**
+     * 这份备份带没带上门照片的文件。没带时，照片的记录（photos 表）还在，只是没有文件。
+     * 阶段 5.4 之前的备份没有这个字段，读出来是默认值 true（那时都带照片）。
+     */
+    val includesVisitPhotos: Boolean = true,
     val settings: List<AppSetting> = emptyList(),
     val templates: List<ChecklistTemplate> = emptyList(),
     val templateItems: List<ChecklistTemplateItem> = emptyList(),
@@ -49,7 +54,16 @@ data class BackupData(
     val photos: List<Photo> = emptyList(),
 )
 
-data class BackupSummary(val clients: Int, val visits: Int, val photos: Int, val missingPhotos: Int)
+data class BackupSummary(
+    val clients: Int,
+    val visits: Int,
+    /** 备份 / 恢复了几张照片文件 */
+    val photos: Int,
+    /** 有记录但找不到文件的照片（跳过了） */
+    val missingPhotos: Int,
+    /** 这次带没带上门照片 */
+    val visitPhotosIncluded: Boolean = true,
+)
 
 /** 恢复出错时抛这个，message 直接给用户看 */
 class RestoreException(message: String) : Exception(message)
@@ -88,11 +102,13 @@ class BackupManager(
 
     /**
      * 把所有数据写成 zip 到 [out]（调用方负责打开/关闭流）。
+     * @param includeVisitPhotos 带不带上门照片的文件（猫咪档案照总是带）
      * @param onProgress 打包照片的进度（第几张 / 共几张）
      * @param markAsBackedUp 是否更新"上次备份时间"（恢复前的自动备份不算）
      */
     suspend fun writeBackup(
         out: OutputStream,
+        includeVisitPhotos: Boolean = true,
         markAsBackedUp: Boolean = true,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
     ): BackupSummary = withContext(Dispatchers.IO) {
@@ -101,6 +117,7 @@ class BackupManager(
             BackupData(
                 databaseVersion = DATABASE_VERSION,
                 exportedAt = System.currentTimeMillis(),
+                includesVisitPhotos = includeVisitPhotos,
                 settings = backupDao.allSettings(),
                 templates = backupDao.allTemplates(),
                 templateItems = backupDao.allTemplateItems(),
@@ -114,7 +131,14 @@ class BackupManager(
                 photos = backupDao.allPhotos(),
             )
         }
-        val photoPaths = (data.catPhotos.map { it.filePath } + data.photos.map { it.filePath }).distinct()
+        // 数据库里登记过的全部照片（清理没人用的文件时，按这个判断，跟带不带照片无关）
+        val referencedPaths = (data.catPhotos.map { it.filePath } + data.photos.map { it.filePath }).toSet()
+        // 这次要打包进去的照片
+        val photoPaths = if (includeVisitPhotos) {
+            referencedPaths.toList()
+        } else {
+            data.catPhotos.map { it.filePath }.distinct()
+        }
         var missing = 0
 
         val zip = ZipOutputStream(BufferedOutputStream(out))
@@ -145,19 +169,24 @@ class BackupManager(
 
         if (markAsBackedUp) {
             settingsRepository.setLastBackupAt(System.currentTimeMillis())
-            cleanOrphanPhotos(photoPaths.toSet())
+            cleanOrphanPhotos(referencedPaths)
         }
-        BackupSummary(data.clients.size, data.visits.size, photoPaths.size - missing, missing)
+        BackupSummary(data.clients.size, data.visits.size, photoPaths.size - missing, missing, includeVisitPhotos)
     }
 
     /** 备份到缓存目录（用来分享给微信）。返回文件 */
-    suspend fun writeBackupToCache(onProgress: (Int, Int) -> Unit = { _, _ -> }): Pair<File, BackupSummary> =
+    suspend fun writeBackupToCache(
+        includeVisitPhotos: Boolean,
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+    ): Pair<File, BackupSummary> =
         withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, EXPORT_DIR).apply { mkdirs() }
             // 上次分享留下的旧备份删掉，免得缓存越积越大
             dir.listFiles()?.filter { it.extension == "zip" }?.forEach { it.delete() }
             val file = File(dir, suggestedFileName())
-            val summary = file.outputStream().use { writeBackup(it, onProgress = onProgress) }
+            val summary = file.outputStream().use {
+                writeBackup(it, includeVisitPhotos = includeVisitPhotos, onProgress = onProgress)
+            }
             file to summary
         }
 
@@ -211,6 +240,14 @@ class BackupManager(
                 throw RestoreException("恢复前自动备份当前数据失败，为了安全没有恢复：${e.message}")
             }
 
+            // 备份没带上门照片：手机上现有的上门照片文件不动；
+            // 照片记录只留下"这台手机上找得到文件"的（同一台手机恢复，照片都还在；换新手机就没有了）
+            val photosToRestore = if (data.includesVisitPhotos) {
+                data.photos
+            } else {
+                data.photos.filter { photoStorage.resolve(it.filePath).exists() }
+            }
+
             // 数据库：一个事务里先删光再写入，中途出错会整体回滚，等于什么都没发生
             database.withTransaction {
                 backupDao.clearPhotos()
@@ -235,11 +272,13 @@ class BackupManager(
                 backupDao.insertVisits(data.visits)
                 backupDao.insertVisitChecklistItems(data.visitChecklistItems)
                 backupDao.insertCatVisitStatuses(data.catVisitStatuses)
-                backupDao.insertPhotos(data.photos)
+                backupDao.insertPhotos(photosToRestore)
             }
 
             // 照片：旧目录改名 → 新目录挪进来 → 删旧目录
             PHOTO_DIRS.forEach { dirName ->
+                // 没带上门照片的备份：上门照片目录保持原样
+                if (dirName == VISIT_PHOTO_DIR && !data.includesVisitPhotos) return@forEach
                 val current = File(context.filesDir, dirName)
                 val old = File(context.filesDir, "$dirName.old")
                 val incoming = File(tmp, "$PHOTO_PREFIX$dirName")
@@ -252,7 +291,7 @@ class BackupManager(
             val photoCount = data.catPhotos.size + data.photos.size
             val missing = (data.catPhotos.map { it.filePath } + data.photos.map { it.filePath })
                 .count { !photoStorage.resolve(it).exists() }
-            BackupSummary(data.clients.size, data.visits.size, photoCount - missing, missing)
+            BackupSummary(data.clients.size, data.visits.size, photoCount - missing, missing, data.includesVisitPhotos)
         } finally {
             tmp.deleteRecursively()
         }
@@ -310,7 +349,8 @@ class BackupManager(
         private const val VERSION_FILE = "version.txt"
         private const val DATA_FILE = "data.json"
         private const val PHOTO_PREFIX = "photos/"
-        private val PHOTO_DIRS = listOf("cat_photos", "visit_photos")
+        private const val VISIT_PHOTO_DIR = "visit_photos"
+        private val PHOTO_DIRS = listOf("cat_photos", VISIT_PHOTO_DIR)
         private const val RESTORE_TMP = "restore_tmp"
         private const val AUTO_BACKUP_DIR = "auto_backups"
         private const val KEEP_AUTO_BACKUPS = 3

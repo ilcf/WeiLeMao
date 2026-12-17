@@ -98,6 +98,7 @@ fun VisitDetailScreen(
     var confirmCancelSeries by remember { mutableStateOf(false) }
     var showChangeSeriesTime by remember { mutableStateOf(false) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.loaded, state.visit) {
         if (state.loaded && state.visit == null) onBack()
@@ -147,6 +148,15 @@ fun VisitDetailScreen(
                                     onClick = {
                                         menuOpen = false
                                         viewModel.restore()
+                                    },
+                                )
+                            }
+                            if (visit != null) {
+                                DropdownMenuItem(
+                                    text = { Text("删除这张单", color = MaterialTheme.colorScheme.error) },
+                                    onClick = {
+                                        menuOpen = false
+                                        confirmDelete = true
                                     },
                                 )
                             }
@@ -377,6 +387,19 @@ fun VisitDetailScreen(
         )
     }
 
+    if (confirmDelete && visit != null) {
+        ConfirmDialog(
+            title = "删除这张单？",
+            text = deleteConfirmText(visit.status),
+            confirmText = "删除",
+            onConfirm = {
+                confirmDelete = false
+                viewModel.delete()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+
     if (confirmCancelSeries) {
         ConfirmDialog(
             title = "整批取消？",
@@ -462,3 +485,14 @@ fun cancelConfirmText(inProgress: Boolean): String =
     } else {
         "单会保留，显示为「已取消」，之后可以恢复。"
     }
+
+/** 删除确认的文字：按状态说清楚会丢掉什么（详情页、执行页、今日页长按共用） */
+fun deleteConfirmText(status: VisitStatus): String = when (status) {
+    VisitStatus.COMPLETED ->
+        "这张单已经完成。删除后，上门记录、照片、服务报告都会一起删掉，不能恢复；" +
+            "以后这个地址的「上次上门」对比也会少这一次。\n\n已经存到手机相册的照片不受影响。"
+    VisitStatus.IN_PROGRESS ->
+        "这张单正在进行中。删除后，已经记录的打卡、勾选、猫咪状态、照片都会一起删掉，不能恢复。"
+    else ->
+        "删除后不能恢复。\n\n只是不去了的话，用「取消」更好：单会保留，之后还能恢复。"
+}

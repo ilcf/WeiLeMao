@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -59,8 +61,11 @@ fun BackupScreen(onBack: () -> Unit) {
             csvExporter = container.csvExporter,
             crashLogger = container.crashLogger,
             settingsRepository = container.settingsRepository,
+            photoDao = container.photoDao,
+            photoStorage = container.photoStorage,
         )
     }
+    val visitPhotoStats by viewModel.visitPhotoStats.collectAsStateWithLifecycle()
     val lastBackupAt by viewModel.lastBackupAt.collectAsStateWithLifecycle()
     var confirmRestoreUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -105,6 +110,29 @@ fun BackupScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodyLarge,
             )
             HintText("备份是一个 zip，里面有全部客户、地址、猫、上门记录和照片。换手机或重装 App 后用它恢复。")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(enabled = !viewModel.busy) { viewModel.includeVisitPhotos = !viewModel.includeVisitPhotos },
+            ) {
+                Checkbox(
+                    checked = viewModel.includeVisitPhotos,
+                    onCheckedChange = { viewModel.includeVisitPhotos = it },
+                    enabled = !viewModel.busy,
+                )
+                Text(
+                    text = if (visitPhotoStats.isBlank()) "包含上门照片" else "包含上门照片（$visitPhotoStats）",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            if (!viewModel.includeVisitPhotos) {
+                HintText(
+                    "不带照片的备份很快、文件很小，但换手机恢复后上门照片会没有。春节结束一定要勾上做一次完整备份。",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             Button(
                 onClick = { createBackup.launch(viewModel.backupFileName()) },
                 enabled = !viewModel.busy,

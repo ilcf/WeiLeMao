@@ -94,3 +94,7 @@ data class TemplateEditRoute(val templateId: Long = 0L)
 /** 备份与恢复、导出 CSV */
 @Serializable
 data object BackupRoute
+
+/** 照片管理：App 里所有上门照片，批量存相册 / 删除 */
+@Serializable
+data object PhotoManagerRoute
