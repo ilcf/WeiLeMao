@@ -29,6 +29,8 @@ class ReminderLog(context: Context) {
         prefs.edit().putString(KEY, lines.joinToString("\n")).commit()
     }
 
+    fun count(): Int = raw().size
+
     fun clear() {
         prefs.edit().remove(KEY).commit()
     }

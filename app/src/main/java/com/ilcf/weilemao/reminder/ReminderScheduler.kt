@@ -70,7 +70,8 @@ class ReminderScheduler(
             val leadMillis = settingsRepository.remindMinutesBefore() * 60_000L
 
             // 只登记未来 14 天内的（系统对一个 App 的闹钟数量有上限）；更远的，之后每晚汇总时会滚动补上
-            val wanted: Map<Long, Long> = visitDao.getPendingFrom(now)
+            val pendingVisits = visitDao.getPendingFrom(now)
+            val wanted: Map<Long, Long> = pendingVisits
                 .asSequence()
                 .filter { it.plannedStart < now + WINDOW_MILLIS }
                 .map { it.id to it.plannedStart - leadMillis }
@@ -86,7 +87,42 @@ class ReminderScheduler(
             prefs.edit().putStringSet(KEY_SCHEDULED_IDS, wanted.keys.map { it.toString() }.toSet()).apply()
 
             scheduleSummary(settingsRepository.nightlySummaryTime(), now)
+            updateKeeper(pendingVisits.firstOrNull()?.id)
         }
+    }
+
+    // —— 提醒守护（前台服务）——
+
+    /** 默认值：一加 / OPPO / realme（ColorOS，会冻结后台 App）默认开，其他手机默认关 */
+    private val keeperDefault: Boolean =
+        Build.MANUFACTURER.lowercase() in setOf("oneplus", "oppo", "realme")
+
+    fun isKeeperEnabled(): Boolean = prefs.getBoolean(KEY_KEEPER, keeperDefault)
+
+    /** 设置页开关；改完调用方要再调一次 [rescheduleAll]，服务才会跟着开 / 关 */
+    fun setKeeperEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEPER, enabled).apply()
+    }
+
+    /** 有待上门的单、而且开关开着 → 开着服务（通知上显示下一单）；否则关掉 */
+    private suspend fun updateKeeper(nextVisitId: Long?) {
+        if (!isKeeperEnabled() || nextVisitId == null) {
+            ReminderKeeperService.stop(context)
+            return
+        }
+        val next = visitDao.getListItem(nextVisitId)
+        val text = if (next == null) {
+            "正在为你准时提醒上门"
+        } else {
+            val day = TimeFormat.toLocalDate(next.visit.plannedStart)
+            val dayText = when (day) {
+                LocalDate.now() -> "今天"
+                LocalDate.now().plusDays(1) -> "明天"
+                else -> TimeFormat.dateWithWeekday(day)
+            }
+            "下一次上门：$dayText ${TimeFormat.time(next.visit.plannedStart)} ${next.clientName} · ${next.addressLabel}"
+        }
+        withContext(Dispatchers.Main) { ReminderKeeperService.startOrUpdate(context, text) }
     }
 
     /** 下一次每晚汇总：今天的时间点还没到就今天，过了就明天 */
@@ -177,6 +213,7 @@ class ReminderScheduler(
 
     companion object {
         private const val KEY_SCHEDULED_IDS = "scheduled_visit_ids"
+        private const val KEY_KEEPER = "keeper_enabled"
         private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
         private const val WINDOW_MILLIS = 14 * DAY_MILLIS
         private const val MAX_ALARMS = 300

@@ -61,6 +61,13 @@ class NotificationHelper(private val context: Context) {
 
         manager.createNotificationChannels(
             listOf(
+                // 提醒守护的常驻通知：没声音、不弹出，只在通知栏里放着
+                NotificationChannel(CHANNEL_KEEPER, "提醒守护（常驻）", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "让 App 在后台保持醒着，提醒才能准时。可以在设置里关掉"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                },
                 channel(CHANNEL_VISIT, "上门提醒", "每张上门单开始前提醒（锁屏时会亮屏弹出）"),
                 channel(CHANNEL_SUMMARY, "每晚汇总", "每晚告诉你明天有几单"),
                 channel(CHANNEL_KEY, "钥匙归还", "最后一次上门结束后提醒还钥匙"),
@@ -109,6 +116,27 @@ class NotificationHelper(private val context: Context) {
                 "$clientName（$addressLabel）的上门都结束了，钥匙还在你手上",
             ).setContentIntent(openAppIntent(null)),
         )
+    }
+
+    /** 提醒守护的常驻通知 */
+    fun buildKeeperNotification(text: String): android.app.Notification =
+        NotificationCompat.Builder(context, CHANNEL_KEEPER)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("喂了猫 · 提醒守护中")
+            .setContentText(text)
+            .setOngoing(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(openAppIntent(null))
+            .build()
+
+    /** 服务已经开着时，只更新通知上的文字 */
+    @SuppressLint("MissingPermission") // notifyAllowed() 里检查过
+    fun updateKeeperNotification(text: String) {
+        if (!notifyAllowed()) return
+        NotificationManagerCompat.from(context).notify(NOTIFY_KEEPER, buildKeeperNotification(text))
     }
 
     /** 关掉某条通知（全屏提醒页点「知道了」时用，提示音也会跟着停） */
@@ -163,12 +191,14 @@ class NotificationHelper(private val context: Context) {
         )
     }
 
-    @SuppressLint("MissingPermission") // 下面已经检查过权限
-    private fun notify(id: Int, builder: NotificationCompat.Builder) {
-        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+    private fun notifyAllowed(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
-        if (!granted) return
+
+    @SuppressLint("MissingPermission") // 下面已经检查过权限
+    private fun notify(id: Int, builder: NotificationCompat.Builder) {
+        if (!notifyAllowed()) return
         NotificationManagerCompat.from(context).notify(id, builder.build())
     }
 
@@ -176,6 +206,8 @@ class NotificationHelper(private val context: Context) {
         const val CHANNEL_VISIT = "visit_reminder_v2"
         const val CHANNEL_SUMMARY = "nightly_summary_v2"
         const val CHANNEL_KEY = "key_return_v2"
+        const val CHANNEL_KEEPER = "reminder_keeper"
+        const val NOTIFY_KEEPER = 3
         private val OLD_CHANNELS = listOf("visit_reminder", "nightly_summary", "key_return")
 
         /** 振动：停 0 → 振 400ms → 停 200 → 振 400ms */

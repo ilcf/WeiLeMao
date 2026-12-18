@@ -47,7 +47,11 @@ fun PermissionCard() {
     var status by remember { mutableStateOf(PermissionStatus.check(context)) }
     var showVendorHelp by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { status = PermissionStatus.check(context) }
+    var logCount by remember { mutableStateOf(container.reminderLog.count()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        status = PermissionStatus.check(context)
+        logCount = container.reminderLog.count()
+    }
 
     // 安卓 13 起先弹系统的"允许发送通知吗"；用户拒绝过的，系统不再弹，就直接去设置页
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -131,7 +135,7 @@ fun PermissionCard() {
                         .heightIn(min = 48.dp),
                 ) { Text("测试提醒") }
             }
-            TextButton(onClick = { showLog = true }) { Text("提醒记录（查提醒准不准时）") }
+            TextButton(onClick = { showLog = true }) { Text("提醒记录（$logCount 条，查提醒准不准时）") }
         }
     }
 
@@ -157,11 +161,17 @@ fun PermissionCard() {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showLog = false }) { Text("关闭") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLog = false
+                    logCount = container.reminderLog.count()
+                }) { Text("关闭") }
+            },
             dismissButton = {
                 TextButton(onClick = {
                     container.reminderLog.clear()
                     lines = emptyList()
+                    logCount = 0
                 }) { Text("清空") }
             },
         )

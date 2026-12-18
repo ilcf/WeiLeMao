@@ -34,6 +34,9 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- 提醒时 App 自己振动（不全靠通知设置） -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 提醒守护（前台服务）：一加等系统会冻结后台 App，有前台服务就不会被冻结 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- 弹出"允许在后台运行"对话框（电池优化设为不限制） -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
@@ -95,6 +98,19 @@
             android:taskAffinity=""
             android:theme="@style/Theme.WeiLeMao"
             android:turnScreenOn="true" />
+
+        <!--
+            提醒守护：常驻一条安静的通知，让 App 在后台不被冻结。
+            specialUse 类型要写明用途（安卓 14 起的规定）。
+        -->
+        <service
+            android:name=".reminder.ReminderKeeperService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the app awake so scheduled pet-sitting visit reminders are delivered on time on ROMs that freeze background apps." />
+        </service>
 
         <!-- 闹钟响了：上门提醒、每晚汇总。只接收我们自己发的（exported=false） -->
         <receiver

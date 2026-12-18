@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +46,7 @@ import com.ilcf.weilemao.ui.components.DurationChoice
 import com.ilcf.weilemao.ui.components.PermissionCard
 import com.ilcf.weilemao.util.SystemActions
 import com.ilcf.weilemao.util.TimeFormat
+import kotlinx.coroutines.launch
 
 /** 设置页 */
 @Composable
@@ -69,6 +72,8 @@ fun SettingsScreen(
     val summaryTime by viewModel.summaryTime.collectAsStateWithLifecycle()
     val lastBackupAt by viewModel.lastBackupAt.collectAsStateWithLifecycle()
     var showSummaryPicker by remember { mutableStateOf(false) }
+    var keeperEnabled by remember { mutableStateOf(container.reminderScheduler.isKeeperEnabled()) }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var showCrashLog by remember { mutableStateOf(false) }
 
@@ -129,6 +134,30 @@ fun SettingsScreen(
                         TextButton(onClick = { showSummaryPicker = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text("修改")
                         }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 16.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("提醒守护（常驻通知）", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "一加、OPPO 等手机会冻结后台 App，提醒要打开 App 才出来。打开这个开关，通知栏会常驻一条安静的「下一次上门」，App 就不会被冻结。有待上门的单时才显示。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = keeperEnabled,
+                            onCheckedChange = { enabled ->
+                                keeperEnabled = enabled
+                                container.reminderScheduler.setKeeperEnabled(enabled)
+                                // 立刻重排一次：开了就马上启动服务（App 在前台，允许启动），关了就马上停掉
+                                scope.launch { container.reminderScheduler.rescheduleAll() }
+                            },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
                     }
                 }
             }
