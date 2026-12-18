@@ -37,6 +37,9 @@
     <!-- 提醒守护（前台服务）：一加等系统会冻结后台 App，有前台服务就不会被冻结 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 用系统日历提醒（一加等手机锁屏时只有系统日历能准时）：写一个本地的「喂了猫上门」日历 -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- 弹出"允许在后台运行"对话框（电池优化设为不限制） -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 

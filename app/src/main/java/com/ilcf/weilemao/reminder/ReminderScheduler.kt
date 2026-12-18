@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import com.ilcf.weilemao.MainActivity
 import com.ilcf.weilemao.data.SettingsRepository
+import com.ilcf.weilemao.data.dao.AddressDao
 import com.ilcf.weilemao.data.dao.VisitDao
 import com.ilcf.weilemao.util.TimeFormat
 import kotlinx.coroutines.CoroutineScope
@@ -38,12 +39,19 @@ import java.time.LocalTime
  * - App 活着时，盯着"待上门的单 + 提前量 + 汇总时间"，任何一个变了就重排（见 [start]）
  * - 闹钟响过之后（ReminderReceiver）
  * - 手机重启、App 升级、改时区（BootReceiver）——系统重启后闹钟会全部丢失，必须重新登记
+ *
+ * 两种提醒方式（设置页切换）：
+ * - App 自己的闹钟（小米等手机默认）：全屏提醒页 + 自定义提示音
+ * - 系统日历（一加 / OPPO 默认，见 [CalendarSync]）：ColorOS 锁屏时不按时把闹钟交给普通 App，
+ *   系统日历却能准时。用日历时 App 自己的上门提醒和每晚汇总就不登记了，免得解锁时又补发一遍过时的。
  */
 class ReminderScheduler(
     private val context: Context,
     private val visitDao: VisitDao,
     private val settingsRepository: SettingsRepository,
     private val reminderLog: ReminderLog,
+    private val addressDao: AddressDao,
+    private val calendarSync: CalendarSync,
 ) {
     private val alarmManager: AlarmManager? = context.getSystemService(AlarmManager::class.java)
     /** 记录上次登记了哪些单的提醒（这是"本机状态"，不进数据库、不进备份） */
@@ -67,11 +75,14 @@ class ReminderScheduler(
     suspend fun rescheduleAll() = mutex.withLock {
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            val leadMillis = settingsRepository.remindMinutesBefore() * 60_000L
+            val leadMinutes = settingsRepository.remindMinutesBefore()
+            val leadMillis = leadMinutes * 60_000L
+            val calendarActive = calendarSync.isActive()
 
             // 只登记未来 14 天内的（系统对一个 App 的闹钟数量有上限）；更远的，之后每晚汇总时会滚动补上
             val pendingVisits = visitDao.getPendingFrom(now)
-            val wanted: Map<Long, Long> = pendingVisits
+            // 用日历提醒时，App 自己一个闹钟都不登记（下面会把以前登记的全部取消）
+            val wanted: Map<Long, Long> = if (calendarActive) emptyMap() else pendingVisits
                 .asSequence()
                 .filter { it.plannedStart < now + WINDOW_MILLIS }
                 .map { it.id to it.plannedStart - leadMillis }
@@ -86,16 +97,87 @@ class ReminderScheduler(
             wanted.forEach { (visitId, triggerAt) -> setAlarm(triggerAt, visitIntent(visitId, create = true, triggerAt = triggerAt)) }
             prefs.edit().putStringSet(KEY_SCHEDULED_IDS, wanted.keys.map { it.toString() }.toSet()).apply()
 
-            scheduleSummary(settingsRepository.nightlySummaryTime(), now)
+            if (calendarActive) {
+                cancel(summaryIntent(create = false))
+                syncCalendar(now, leadMinutes)
+            } else {
+                scheduleSummary(settingsRepository.nightlySummaryTime(), now)
+                // 日历提醒关掉了：把以前建的「喂了猫上门」日历删掉（没建过就什么都不做）
+                if (!calendarSync.isEnabled()) runCatching { calendarSync.deleteCalendar() }
+            }
             updateKeeper(pendingVisits.firstOrNull()?.id)
         }
     }
 
+    /** 把未来 60 天的待上门单、未来 7 天的每晚汇总写进系统日历 */
+    private suspend fun syncCalendar(now: Long, leadMinutes: Int) {
+        try {
+            val items = visitDao.getPendingListBetween(now, now + 60 * DAY_MILLIS)
+            val addressCache = HashMap<Long, String>()
+            val entries = mutableListOf<CalendarSync.Entry>()
+
+            items.forEach { item ->
+                val visit = item.visit
+                val fullAddress = addressCache.getOrPut(visit.addressId) {
+                    addressDao.getById(visit.addressId)?.fullAddress.orEmpty()
+                }
+                entries += CalendarSync.Entry(
+                    key = "${CalendarSync.VISIT_PREFIX}${visit.id}",
+                    title = "上门喂猫：${item.clientName} · ${item.addressLabel}",
+                    // 门锁密码、钥匙放哪这些敏感信息不写进日历
+                    description = buildString {
+                        if (item.catCount > 0) append("${item.catCount} 只猫\n")
+                        append("打开「喂了猫」查看入户须知和喂食说明")
+                    },
+                    location = fullAddress,
+                    start = visit.plannedStart,
+                    end = visit.plannedStart + visit.durationMinutes * 60_000L,
+                    reminderMinutes = leadMinutes,
+                )
+            }
+
+            // 每晚汇总：未来 7 天每天一条（明天没单也提醒"明天没有安排"）
+            val summaryTime = settingsRepository.nightlySummaryTime()
+            val today = LocalDate.now()
+            for (offset in 0..6) {
+                val day = today.plusDays(offset.toLong())
+                val at = TimeFormat.toMillis(LocalDateTime.of(day, summaryTime))
+                if (at <= now) continue
+                val tomorrowStart = TimeFormat.startOfDay(day.plusDays(1))
+                val tomorrowEnd = TimeFormat.startOfDay(day.plusDays(2))
+                val tomorrow = items.filter { it.visit.plannedStart in tomorrowStart until tomorrowEnd }
+                entries += CalendarSync.Entry(
+                    key = "${CalendarSync.SUMMARY_PREFIX}${day.toEpochDay()}",
+                    title = if (tomorrow.isEmpty()) "喂了猫：明天没有安排" else "喂了猫：明天共 ${tomorrow.size} 单",
+                    description = if (tomorrow.isEmpty()) {
+                        "明天没有上门单，好好休息"
+                    } else {
+                        tomorrow.joinToString("\n") { "${TimeFormat.time(it.visit.plannedStart)}  ${it.clientName} · ${it.addressLabel}" }
+                    },
+                    location = "",
+                    start = at,
+                    end = at + 5 * 60_000L,
+                    reminderMinutes = 0,
+                )
+            }
+
+            val (inserted, deleted) = calendarSync.sync(entries)
+            if (inserted + deleted > 0) reminderLog.record("日历已同步：新建 $inserted 条，删掉 $deleted 条")
+        } catch (e: Exception) {
+            reminderLog.record("日历同步失败：${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        }
+    }
+
+    /** 现在用的是不是日历提醒（设置页显示用） */
+    fun usingCalendar(): Boolean = calendarSync.isActive()
+
     // —— 提醒守护（前台服务）——
 
-    /** 默认值：一加 / OPPO / realme（ColorOS，会冻结后台 App）默认开，其他手机默认关 */
-    private val keeperDefault: Boolean =
-        Build.MANUFACTURER.lowercase() in setOf("oneplus", "oppo", "realme")
+    /**
+     * 默认关。阶段 5.7 时一加默认开，但实测 ColorOS 锁屏时有前台服务也照样不按时送闹钟，
+     * 一加改用日历提醒后就用不着它了。留着开关，万一以后哪台手机用得上。
+     */
+    private val keeperDefault: Boolean = false
 
     fun isKeeperEnabled(): Boolean = prefs.getBoolean(KEY_KEEPER, keeperDefault)
 
@@ -133,8 +215,19 @@ class ReminderScheduler(
         setAlarm(triggerAt, summaryIntent(create = true, triggerAt = triggerAt))
     }
 
-    /** 测试提醒：1 分钟后响一次（设置页「测试提醒」按钮），用来确认锁屏时能不能准时弹出 */
+    /** 测试提醒：1～2 分钟后响一次（设置页「测试提醒」按钮），用来确认锁屏时能不能准时弹出 */
     fun scheduleTest() {
+        if (calendarSync.isActive()) {
+            // 日历提醒按整分钟响，取"下一个整分钟再过 1 分钟"
+            val at = (System.currentTimeMillis() / 60_000L + 2) * 60_000L
+            try {
+                calendarSync.addTestEvent(at)
+                reminderLog.record("登记测试提醒（系统日历）", plannedAt = at)
+            } catch (e: Exception) {
+                reminderLog.record("登记日历测试提醒失败：${e.javaClass.simpleName}")
+            }
+            return
+        }
         val triggerAt = System.currentTimeMillis() + 60_000L
         val intent = Intent(context, ReminderReceiver::class.java)
             .setAction(ReminderReceiver.ACTION_TEST)

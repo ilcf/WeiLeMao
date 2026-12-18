@@ -35,23 +35,46 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.ilcf.weilemao.LocalAppContainer
 import com.ilcf.weilemao.util.PermissionStatus
 import com.ilcf.weilemao.util.SystemActions
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * 设置页顶部：提醒能不能准时弹出，一项项检查，没开的给按钮直接跳过去开。
  * 从系统设置改完回来（页面重新可见）会自动重新检查。
  */
 @Composable
-fun PermissionCard() {
+fun PermissionCard(
+    /** 设置页「用系统日历提醒」开关的状态（开着才检查日历权限） */
+    calendarEnabled: Boolean,
+) {
     val context = LocalContext.current
     val container = LocalAppContainer.current
     var status by remember { mutableStateOf(PermissionStatus.check(context)) }
     var showVendorHelp by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var logCount by remember { mutableStateOf(container.reminderLog.count()) }
+    // 日历提醒开着（一加默认）时要日历权限
+    val scope = rememberCoroutineScope()
+    var calendarOk by remember { mutableStateOf(container.calendarSync.hasPermission()) }
+    val calendarNeeded = calendarEnabled
+    val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        calendarOk = container.calendarSync.hasPermission()
+        if (calendarOk) {
+            scope.launch { container.reminderScheduler.rescheduleAll() }
+        } else {
+            PermissionStatus.openAppDetails(context)
+        }
+    }
+
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         status = PermissionStatus.check(context)
         logCount = container.reminderLog.count()
+        val nowOk = container.calendarSync.hasPermission()
+        // 去系统设置里给了日历权限再回来：马上同步一次
+        if (nowOk && !calendarOk && calendarNeeded) scope.launch { container.reminderScheduler.rescheduleAll() }
+        calendarOk = nowOk
     }
+    val allGood = status.allGood && (!calendarNeeded || calendarOk)
 
     // 安卓 13 起先弹系统的"允许发送通知吗"；用户拒绝过的，系统不再弹，就直接去设置页
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -61,7 +84,7 @@ fun PermissionCard() {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = if (status.allGood) {
+        colors = if (allGood) {
             CardDefaults.cardColors()
         } else {
             CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
@@ -69,9 +92,22 @@ fun PermissionCard() {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (status.allGood) "提醒设置 ✓ 都开好了" else "提醒设置：还有没开的",
+                if (allGood) "提醒设置 ✓ 都开好了" else "提醒设置：还有没开的",
                 style = MaterialTheme.typography.titleMedium,
             )
+            if (calendarNeeded) {
+                PermissionRow(
+                    title = "日历（用系统日历提醒）",
+                    ok = calendarOk,
+                    explain = "一加等手机锁屏时只有系统日历能准时提醒，要允许读写日历",
+                    actionText = "允许",
+                    onAction = {
+                        calendarPermission.launch(
+                            arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
+                        )
+                    },
+                )
+            }
             PermissionRow(
                 title = "通知",
                 ok = status.notifications,
@@ -128,7 +164,14 @@ fun PermissionCard() {
                 OutlinedButton(
                     onClick = {
                         container.reminderScheduler.scheduleTest()
-                        SystemActions.toast(context, "1 分钟后会弹一条测试提醒，现在可以锁屏等着")
+                        SystemActions.toast(
+                            context,
+                            if (container.reminderScheduler.usingCalendar()) {
+                                "1～2 分钟后系统日历会弹出测试提醒，现在可以锁屏等着"
+                            } else {
+                                "1 分钟后会弹一条测试提醒，现在可以锁屏等着"
+                            },
+                        )
                     },
                     modifier = Modifier
                         .weight(1f)

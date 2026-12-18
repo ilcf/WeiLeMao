@@ -20,7 +20,7 @@ data class VisitListItem(
 )
 
 /*
- * 上门单不提供删除方法：取消的单只改状态为 CANCELLED，记录保留。
+ * 「取消」只改状态为 CANCELLED，记录保留；「删除」（deleteById）才是彻底删掉，界面上要先确认。
  */
 @Dao
 interface VisitDao {

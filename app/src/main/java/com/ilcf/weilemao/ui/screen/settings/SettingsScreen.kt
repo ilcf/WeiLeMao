@@ -2,8 +2,11 @@
 
 package com.ilcf.weilemao.ui.screen.settings
 
+import android.Manifest
 import android.content.Context
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,9 +75,22 @@ fun SettingsScreen(
     val summaryTime by viewModel.summaryTime.collectAsStateWithLifecycle()
     val lastBackupAt by viewModel.lastBackupAt.collectAsStateWithLifecycle()
     var showSummaryPicker by remember { mutableStateOf(false) }
-    var keeperEnabled by remember { mutableStateOf(container.reminderScheduler.isKeeperEnabled()) }
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var keeperEnabled by remember { mutableStateOf(container.reminderScheduler.isKeeperEnabled()) }
+    var calendarEnabled by remember { mutableStateOf(container.calendarSync.isEnabled()) }
+    // 打开日历提醒时要日历权限；不给的话开关退回去
+    val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (container.calendarSync.hasPermission()) {
+            container.calendarSync.setEnabled(true)
+            calendarEnabled = true
+            scope.launch { container.reminderScheduler.rescheduleAll() }
+        } else {
+            container.calendarSync.setEnabled(false)
+            calendarEnabled = false
+            SystemActions.toast(context, "没有日历权限，用不了日历提醒")
+        }
+    }
     var showCrashLog by remember { mutableStateOf(false) }
 
     // 版本号：右上角显示，反馈问题时一眼就知道装的是哪一版
@@ -102,7 +118,7 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PermissionCard()
+            PermissionCard(calendarEnabled = calendarEnabled)
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
@@ -141,9 +157,38 @@ fun SettingsScreen(
                         modifier = Modifier.padding(top = 16.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
+                            Text("用系统日历提醒", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "一加、OPPO 等手机锁屏时，只有系统自带的日历能准时提醒。打开后，待上门的单和每晚汇总会写进手机日历里一个叫「喂了猫上门」的本地日历（不上传），由日历来提醒；关掉就删掉这个日历。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = calendarEnabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled && !container.calendarSync.hasPermission()) {
+                                    calendarPermission.launch(
+                                        arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
+                                    )
+                                } else {
+                                    calendarEnabled = enabled
+                                    container.calendarSync.setEnabled(enabled)
+                                    scope.launch { container.reminderScheduler.rescheduleAll() }
+                                }
+                            },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 16.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
                             Text("提醒守护（常驻通知）", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "一加、OPPO 等手机会冻结后台 App，提醒要打开 App 才出来。打开这个开关，通知栏会常驻一条安静的「下一次上门」，App 就不会被冻结。有待上门的单时才显示。",
+                                "通知栏常驻一条安静的「下一次上门」，让 App 在后台保持醒着。一般用不着；用了日历提醒的手机不需要开。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
