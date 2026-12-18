@@ -66,7 +66,7 @@ class AppContainer(context: Context) {
     val notificationHelper: NotificationHelper = NotificationHelper(appContext)
     val reminderAlerter: ReminderAlerter = ReminderAlerter(appContext)
     val reminderLog: ReminderLog = ReminderLog(appContext)
-    val reminderScheduler: ReminderScheduler by lazy { ReminderScheduler(appContext, visitDao, settingsRepository) }
+    val reminderScheduler: ReminderScheduler by lazy { ReminderScheduler(appContext, visitDao, settingsRepository, reminderLog) }
     val backupManager: BackupManager by lazy { BackupManager(appContext, database, photoStorage, settingsRepository) }
     val csvExporter: CsvExporter by lazy { CsvExporter(database) }
 }

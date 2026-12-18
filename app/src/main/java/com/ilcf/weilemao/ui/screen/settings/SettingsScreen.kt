@@ -2,6 +2,8 @@
 
 package com.ilcf.weilemao.ui.screen.settings
 
+import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,7 +72,23 @@ fun SettingsScreen(
     val context = LocalContext.current
     var showCrashLog by remember { mutableStateOf(false) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("设置") }) }) { padding ->
+    // 版本号：右上角显示，反馈问题时一眼就知道装的是哪一版
+    val versionText = remember { appVersionText(context) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("设置") },
+                actions = {
+                    Text(
+                        text = versionText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 16.dp),
+                    )
+                },
+            )
+        },
+    ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -283,3 +301,15 @@ fun SettingsScreen(
         )
     }
 }
+
+/** 「v0.1.16 · build 16」 */
+private fun appVersionText(context: Context): String = runCatching {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        info.longVersionCode
+    } else {
+        @Suppress("DEPRECATION")
+        info.versionCode.toLong()
+    }
+    "v${info.versionName} · build $code"
+}.getOrDefault("")

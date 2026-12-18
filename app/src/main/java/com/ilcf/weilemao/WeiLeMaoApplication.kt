@@ -21,6 +21,8 @@ class WeiLeMaoApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         container.crashLogger.install()
+        // 记一笔进程启动：被系统杀掉后又被闹钟拉起来，还是你手动打开的，对照「收到」的时间就能看出来
+        container.reminderLog.record("App 启动")
         container.notificationHelper.createChannels()
         container.reminderScheduler.start(appScope)
     }

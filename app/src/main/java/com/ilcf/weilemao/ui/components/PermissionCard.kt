@@ -136,7 +136,7 @@ fun PermissionCard() {
     }
 
     if (showLog) {
-        val lines = remember { container.reminderLog.readable() }
+        var lines by remember { mutableStateOf(container.reminderLog.readable()) }
         AlertDialog(
             onDismissRequest = { showLog = false },
             title = { Text("最近的提醒记录") },
@@ -150,7 +150,7 @@ fun PermissionCard() {
                     } else {
                         lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                         Text(
-                            "「晚了很多」说明系统把提醒拖住了，打开 App 才送到；没有记录说明根本没收到。截图发给开发者就行。",
+                            "最新的在最上面。「收到」比计划晚很多，说明系统把提醒拖住了；只有「登记」没有「收到」，说明根本没送到。截图发给开发者就行。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -158,6 +158,12 @@ fun PermissionCard() {
                 }
             },
             confirmButton = { TextButton(onClick = { showLog = false }) { Text("关闭") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    container.reminderLog.clear()
+                    lines = emptyList()
+                }) { Text("清空") }
+            },
         )
     }
 

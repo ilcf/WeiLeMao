@@ -24,16 +24,13 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val container = (context.applicationContext as WeiLeMaoApplication).container
         // 先记一笔"几点收到的"（在任何耗时操作之前），用来查提醒有没有被系统拖延
-        container.reminderLog.record(
-            type = when (intent.action) {
-                ACTION_VISIT -> "上门提醒"
-                ACTION_SUMMARY -> "每晚汇总"
-                ACTION_TEST -> "测试提醒"
-                else -> "未知"
-            },
-            plannedAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L),
-            receivedAt = System.currentTimeMillis(),
-        )
+        val typeName = when (intent.action) {
+            ACTION_VISIT -> "上门提醒"
+            ACTION_SUMMARY -> "每晚汇总"
+            ACTION_TEST -> "测试提醒"
+            else -> "未知提醒"
+        }
+        container.reminderLog.record("收到$typeName", plannedAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L))
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -53,6 +50,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     }
                     else -> 0
                 }
+                if (ringTimes > 0) container.reminderLog.record("通知已发：$typeName")
                 // 先重排（很快）：补上新进入 14 天窗口的单，登记明晚的汇总
                 container.reminderScheduler.rescheduleAll()
                 // 再响铃振动（几秒钟）

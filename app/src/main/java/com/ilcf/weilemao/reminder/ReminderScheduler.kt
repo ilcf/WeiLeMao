@@ -43,6 +43,7 @@ class ReminderScheduler(
     private val context: Context,
     private val visitDao: VisitDao,
     private val settingsRepository: SettingsRepository,
+    private val reminderLog: ReminderLog,
 ) {
     private val alarmManager: AlarmManager? = context.getSystemService(AlarmManager::class.java)
     /** 记录上次登记了哪些单的提醒（这是"本机状态"，不进数据库、不进备份） */
@@ -104,6 +105,10 @@ class ReminderScheduler(
             .setData(Uri.parse("weilemao://test"))
             .putExtra(ReminderReceiver.EXTRA_TRIGGER_AT, triggerAt)
         setAlarm(triggerAt, pending(intent, create = true))
+        reminderLog.record(
+            if (canScheduleExact()) "登记测试提醒（闹钟级别）" else "登记测试提醒（没有精确闹钟权限，可能会晚）",
+            plannedAt = triggerAt,
+        )
     }
 
     /** 能用精确闹钟吗（安卓 12 起要权限；我们声明了 USE_EXACT_ALARM，正常是自动给的） */
