@@ -23,6 +23,17 @@ class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val container = (context.applicationContext as WeiLeMaoApplication).container
+        // 先记一笔"几点收到的"（在任何耗时操作之前），用来查提醒有没有被系统拖延
+        container.reminderLog.record(
+            type = when (intent.action) {
+                ACTION_VISIT -> "上门提醒"
+                ACTION_SUMMARY -> "每晚汇总"
+                ACTION_TEST -> "测试提醒"
+                else -> "未知"
+            },
+            plannedAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L),
+            receivedAt = System.currentTimeMillis(),
+        )
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -96,5 +107,6 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_SUMMARY = "com.ilcf.weilemao.action.NIGHTLY_SUMMARY"
         const val ACTION_TEST = "com.ilcf.weilemao.action.TEST_REMINDER"
         const val EXTRA_VISIT_ID = "visit_id"
+        const val EXTRA_TRIGGER_AT = "trigger_at"
     }
 }

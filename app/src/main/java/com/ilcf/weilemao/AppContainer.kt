@@ -12,6 +12,7 @@ import com.ilcf.weilemao.data.BackupManager
 import com.ilcf.weilemao.data.CsvExporter
 import com.ilcf.weilemao.reminder.NotificationHelper
 import com.ilcf.weilemao.reminder.ReminderAlerter
+import com.ilcf.weilemao.reminder.ReminderLog
 import com.ilcf.weilemao.reminder.ReminderScheduler
 import com.ilcf.weilemao.util.LocationHelper
 import com.ilcf.weilemao.util.ReportRenderer
@@ -64,6 +65,7 @@ class AppContainer(context: Context) {
     // —— 阶段 5：提醒、备份 ——
     val notificationHelper: NotificationHelper = NotificationHelper(appContext)
     val reminderAlerter: ReminderAlerter = ReminderAlerter(appContext)
+    val reminderLog: ReminderLog = ReminderLog(appContext)
     val reminderScheduler: ReminderScheduler by lazy { ReminderScheduler(appContext, visitDao, settingsRepository) }
     val backupManager: BackupManager by lazy { BackupManager(appContext, database, photoStorage, settingsRepository) }
     val csvExporter: CsvExporter by lazy { CsvExporter(database) }

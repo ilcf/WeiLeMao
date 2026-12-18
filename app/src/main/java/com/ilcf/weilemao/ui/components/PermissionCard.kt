@@ -46,6 +46,7 @@ fun PermissionCard() {
     val container = LocalAppContainer.current
     var status by remember { mutableStateOf(PermissionStatus.check(context)) }
     var showVendorHelp by remember { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { status = PermissionStatus.check(context) }
 
     // 安卓 13 起先弹系统的"允许发送通知吗"；用户拒绝过的，系统不再弹，就直接去设置页
@@ -130,7 +131,34 @@ fun PermissionCard() {
                         .heightIn(min = 48.dp),
                 ) { Text("测试提醒") }
             }
+            TextButton(onClick = { showLog = true }) { Text("提醒记录（查提醒准不准时）") }
         }
+    }
+
+    if (showLog) {
+        val lines = remember { container.reminderLog.readable() }
+        AlertDialog(
+            onDismissRequest = { showLog = false },
+            title = { Text("最近的提醒记录") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (lines.isEmpty()) {
+                        Text("还没有提醒响过。点「测试提醒」试一次。", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        Text(
+                            "「晚了很多」说明系统把提醒拖住了，打开 App 才送到；没有记录说明根本没收到。截图发给开发者就行。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLog = false }) { Text("关闭") } },
+        )
     }
 
     if (showVendorHelp) {
@@ -146,7 +174,7 @@ fun PermissionCard() {
                     Text(
                         "一加 / OPPO（ColorOS）：\n" +
                             "· 通知管理 → 打开「锁屏通知」「横幅通知」「铃声」「振动」；点进「上门提醒」类别也确认一遍\n" +
-                            "· 耗电管理 → 打开「允许完全后台行为」「允许自启动」",
+                            "· 耗电管理 → 打开「允许完全后台行为」「允许自启动」「允许关联启动」",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(

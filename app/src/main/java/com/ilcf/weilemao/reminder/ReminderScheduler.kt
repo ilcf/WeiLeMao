@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import com.ilcf.weilemao.MainActivity
 import com.ilcf.weilemao.data.SettingsRepository
 import com.ilcf.weilemao.data.dao.VisitDao
 import com.ilcf.weilemao.util.TimeFormat
@@ -24,6 +25,11 @@ import java.time.LocalTime
 
 /**
  * 提醒调度：把"每张单的提前提醒"和"每晚汇总"登记到系统闹钟（AlarmManager）。
+ *
+ * 用的是 setAlarmClock（"闹钟"级别），不是普通的精确闹钟：
+ * 一加（ColorOS）等系统会把后台 App 冻结，普通精确闹钟到点也送不进来，要等打开 App 才补发；
+ * 闹钟级别的提醒各家系统都放行（不然用户的起床闹钟也会失灵）。
+ * 代价：状态栏会出现一个小闹钟图标，下拉/锁屏可能显示"下一个闹钟"的时间。
  *
  * 思路：不在每个改单的地方分别更新提醒（迟早漏掉一处），而是**每次都整体重排**：
  * 取消上次登记过、这次不需要的；把这次需要的全部重新登记（同一张单重复登记会覆盖，不会响两次）。
@@ -75,7 +81,7 @@ class ReminderScheduler(
             val previous = prefs.getStringSet(KEY_SCHEDULED_IDS, emptySet()).orEmpty()
                 .mapNotNull { it.toLongOrNull() }
             (previous - wanted.keys).forEach { cancel(visitIntent(it, create = false)) }
-            wanted.forEach { (visitId, triggerAt) -> setAlarm(triggerAt, visitIntent(visitId, create = true)) }
+            wanted.forEach { (visitId, triggerAt) -> setAlarm(triggerAt, visitIntent(visitId, create = true, triggerAt = triggerAt)) }
             prefs.edit().putStringSet(KEY_SCHEDULED_IDS, wanted.keys.map { it.toString() }.toSet()).apply()
 
             scheduleSummary(settingsRepository.nightlySummaryTime(), now)
@@ -87,15 +93,17 @@ class ReminderScheduler(
         val today = LocalDate.now()
         var triggerAt = TimeFormat.toMillis(LocalDateTime.of(today, time))
         if (triggerAt <= now) triggerAt = TimeFormat.toMillis(LocalDateTime.of(today.plusDays(1), time))
-        setAlarm(triggerAt, summaryIntent(create = true))
+        setAlarm(triggerAt, summaryIntent(create = true, triggerAt = triggerAt))
     }
 
     /** 测试提醒：1 分钟后响一次（设置页「测试提醒」按钮），用来确认锁屏时能不能准时弹出 */
     fun scheduleTest() {
+        val triggerAt = System.currentTimeMillis() + 60_000L
         val intent = Intent(context, ReminderReceiver::class.java)
             .setAction(ReminderReceiver.ACTION_TEST)
             .setData(Uri.parse("weilemao://test"))
-        setAlarm(System.currentTimeMillis() + 60_000L, pending(intent, create = true))
+            .putExtra(ReminderReceiver.EXTRA_TRIGGER_AT, triggerAt)
+        setAlarm(triggerAt, pending(intent, create = true))
     }
 
     /** 能用精确闹钟吗（安卓 12 起要权限；我们声明了 USE_EXACT_ALARM，正常是自动给的） */
@@ -106,9 +114,10 @@ class ReminderScheduler(
         val manager = alarmManager ?: return
         if (pendingIntent == null) return
         try {
-            // AllowWhileIdle：手机锁屏省电（Doze）时也照样响
             if (canScheduleExact()) {
-                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                // 闹钟级别：锁屏省电、后台冻结时也照样准时送到。
+                // showIntent = 用户点状态栏/锁屏上的"下一个闹钟"时打开哪里（打开 App）
+                manager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showAppIntent()), pendingIntent)
             } else {
                 // 没有精确闹钟权限：退一步用不精确的，系统可能推迟几分钟到十几分钟
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
@@ -129,20 +138,31 @@ class ReminderScheduler(
      * 系统判断"是不是同一个闹钟"时看 action 和 data，不看 extra。
      * create = false 时只查找已有的，没有就返回 null（取消用）。
      */
-    private fun visitIntent(visitId: Long, create: Boolean): PendingIntent? {
+    private fun visitIntent(visitId: Long, create: Boolean, triggerAt: Long = 0L): PendingIntent? {
         val intent = Intent(context, ReminderReceiver::class.java)
             .setAction(ReminderReceiver.ACTION_VISIT)
             .setData(Uri.parse("weilemao://visit/$visitId"))
             .putExtra(ReminderReceiver.EXTRA_VISIT_ID, visitId)
+            // 计划几点响，收到时记进「提醒记录」，好对比晚了多少
+            .putExtra(ReminderReceiver.EXTRA_TRIGGER_AT, triggerAt)
         return pending(intent, create)
     }
 
-    private fun summaryIntent(create: Boolean): PendingIntent? {
+    private fun summaryIntent(create: Boolean, triggerAt: Long = 0L): PendingIntent? {
         val intent = Intent(context, ReminderReceiver::class.java)
             .setAction(ReminderReceiver.ACTION_SUMMARY)
             .setData(Uri.parse("weilemao://summary"))
+            .putExtra(ReminderReceiver.EXTRA_TRIGGER_AT, triggerAt)
         return pending(intent, create)
     }
+
+    /** 点状态栏 / 锁屏上的"下一个闹钟"：打开 App */
+    private fun showAppIntent(): PendingIntent = PendingIntent.getActivity(
+        context,
+        SHOW_REQUEST_CODE,
+        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun pending(intent: Intent, create: Boolean): PendingIntent? {
         val flags = PendingIntent.FLAG_IMMUTABLE or
@@ -155,5 +175,6 @@ class ReminderScheduler(
         private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
         private const val WINDOW_MILLIS = 14 * DAY_MILLIS
         private const val MAX_ALARMS = 300
+        private const val SHOW_REQUEST_CODE = 9_000
     }
 }
