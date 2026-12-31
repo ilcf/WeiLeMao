@@ -4,21 +4,24 @@ import android.content.Context
 import com.ilcf.weilemao.data.CatPhotoDraft
 import com.ilcf.weilemao.data.DeleteResult
 import com.ilcf.weilemao.data.ProfileRepository
+import com.ilcf.weilemao.data.SettingsRepository
+import com.ilcf.weilemao.data.VisitRepository
 import com.ilcf.weilemao.data.dao.AddressDao
 import com.ilcf.weilemao.data.dao.CatDao
+import com.ilcf.weilemao.data.dao.CatVisitStatusDao
 import com.ilcf.weilemao.data.dao.ChecklistDao
 import com.ilcf.weilemao.data.dao.ClientDao
+import com.ilcf.weilemao.data.dao.VisitDao
 import com.ilcf.weilemao.data.entity.Address
 import com.ilcf.weilemao.data.entity.Cat
 import com.ilcf.weilemao.data.entity.CatGender
 import com.ilcf.weilemao.data.entity.Client
 import com.ilcf.weilemao.data.entity.KeyStatus
 import com.ilcf.weilemao.data.entity.PersonalityTag
+import com.ilcf.weilemao.data.entity.VisitStatus
 import com.ilcf.weilemao.util.PhotoStorage
 import kotlinx.coroutines.flow.first
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 
 /** 网页请求出错：message 直接显示在网页上 */
 class ApiException(val status: Int, override val message: String) : Exception(message)
@@ -29,7 +32,7 @@ class ApiException(val status: Int, override val message: String) : Exception(me
  * 写操作全部走 [ProfileRepository]（和手机上的编辑页同一套代码），
  * 所以规则一致，手机上的页面也会因为数据库变化自动刷新。
  *
- * 这一批只管客户、地址、猫（含猫咪照片）。上门单、报告以后再加。
+ * 第一批：客户、地址、猫（含猫咪照片）；第二批：上门单（在 [RemoteVisitApi]）。报告以后再加。
  */
 class RemoteApi(
     private val context: Context,
@@ -39,11 +42,21 @@ class RemoteApi(
     private val catDao: CatDao,
     private val checklistDao: ChecklistDao,
     private val photoStorage: PhotoStorage,
+    private val settingsRepository: SettingsRepository,
+    visitRepository: VisitRepository,
+    visitDao: VisitDao,
+    statusDao: CatVisitStatusDao,
 ) {
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    /** 上门单相关的接口单独放一个文件，这里只负责转过去 */
+    private val visitApi = RemoteVisitApi(
+        visitRepository = visitRepository,
+        visitDao = visitDao,
+        statusDao = statusDao,
+        clientDao = clientDao,
+        addressDao = addressDao,
+        catDao = catDao,
+        checklistDao = checklistDao,
+    )
 
     /**
      * 处理一次请求。
@@ -65,7 +78,7 @@ class RemoteApi(
                 staticFile(request.path)
             }
         } catch (e: ApiException) {
-            error(e.status, e.message)
+            errorJson(e.status, e.message)
         }
     }
 
@@ -76,6 +89,7 @@ class RemoteApi(
             "/", "/index.html" -> "index.html"
             "/app.js" -> "app.js"
             "/app.css" -> "app.css"
+            "/visits.js" -> "visits.js"
             else -> return HttpResponse.text("没有这个页面", 404)
         }
         val type = when {
@@ -92,49 +106,52 @@ class RemoteApi(
     private suspend fun api(r: HttpRequest): HttpResponse {
         val seg = r.path.removePrefix("/api/").trimEnd('/').split("/")
         return when {
-            r.method == "GET" && seg == listOf("meta") -> ok(MetaDto.serializer(), meta())
+            r.method == "GET" && seg == listOf("meta") -> okJson(MetaDto.serializer(), meta())
 
             // 客户
-            r.method == "GET" && seg == listOf("clients") -> ok(
+            r.method == "GET" && seg == listOf("clients") -> okJson(
                 ListSerializer(ClientListItemDto.serializer()),
                 listClients(r.query["q"].orEmpty().trim(), r.query["archived"] == "1"),
             )
             r.method == "GET" && seg.size == 2 && seg[0] == "clients" ->
-                ok(ClientDetailDto.serializer(), clientDetail(id(seg[1])))
+                okJson(ClientDetailDto.serializer(), clientDetail(parseId(seg[1])))
             r.method == "POST" && seg == listOf("clients") ->
-                ok(IdDto.serializer(), IdDto(saveClient(read(r, ClientDto.serializer()))))
+                okJson(IdDto.serializer(), IdDto(saveClient(r.readJson(ClientDto.serializer()))))
             r.method == "POST" && seg.size == 3 && seg[0] == "clients" && seg[2] == "archive" -> {
-                val body = read(r, ArchiveDto.serializer())
-                profileRepository.setClientArchived(id(seg[1]), body.archived)
+                val body = r.readJson(ArchiveDto.serializer())
+                profileRepository.setClientArchived(parseId(seg[1]), body.archived)
                 okEmpty()
             }
             r.method == "DELETE" && seg.size == 2 && seg[0] == "clients" ->
-                deleted(profileRepository.deleteClient(id(seg[1])))
+                deleted(profileRepository.deleteClient(parseId(seg[1])))
 
             // 地址
             r.method == "POST" && seg == listOf("addresses") ->
-                ok(IdDto.serializer(), IdDto(saveAddress(read(r, AddressInDto.serializer()))))
+                okJson(IdDto.serializer(), IdDto(saveAddress(r.readJson(AddressInDto.serializer()))))
             r.method == "DELETE" && seg.size == 2 && seg[0] == "addresses" ->
-                deleted(profileRepository.deleteAddress(id(seg[1])))
+                deleted(profileRepository.deleteAddress(parseId(seg[1])))
 
             // 猫
             r.method == "POST" && seg == listOf("cats") ->
-                ok(IdDto.serializer(), IdDto(saveCat(read(r, CatDto.serializer()))))
+                okJson(IdDto.serializer(), IdDto(saveCat(r.readJson(CatDto.serializer()))))
             r.method == "DELETE" && seg.size == 2 && seg[0] == "cats" ->
-                deleted(profileRepository.deleteCat(id(seg[1])))
+                deleted(profileRepository.deleteCat(parseId(seg[1])))
 
             // 猫咪照片
             r.method == "POST" && seg.size == 3 && seg[0] == "cats" && seg[2] == "photos" ->
-                ok(IdDto.serializer(), IdDto(uploadCatPhoto(id(seg[1]), r.body)))
-            r.method == "GET" && seg.size == 2 && seg[0] == "cat-photos" -> catPhoto(id(seg[1]))
+                okJson(IdDto.serializer(), IdDto(uploadCatPhoto(parseId(seg[1]), r.body)))
+            r.method == "GET" && seg.size == 2 && seg[0] == "cat-photos" -> catPhoto(parseId(seg[1]))
             r.method == "DELETE" && seg.size == 2 && seg[0] == "cat-photos" -> {
-                profileRepository.deleteCatPhoto(id(seg[1]))
+                profileRepository.deleteCatPhoto(parseId(seg[1]))
                 okEmpty()
             }
             r.method == "POST" && seg.size == 3 && seg[0] == "cat-photos" && seg[2] == "primary" -> {
-                profileRepository.makeCatPhotoPrimary(id(seg[1]))
+                profileRepository.makeCatPhotoPrimary(parseId(seg[1]))
                 okEmpty()
             }
+
+            // 上门单
+            seg[0] == "visits" || seg[0] == "series" -> visitApi.route(r, seg)
 
             else -> throw ApiException(404, "没有这个接口：${r.method} ${r.path}")
         }
@@ -146,6 +163,8 @@ class RemoteApi(
         genders = CatGender.entries.map { OptionDto(it.name, it.label) },
         personalityTags = PersonalityTag.entries.map { OptionDto(it.name, it.label) },
         templates = checklistDao.observeTemplates().first().map { TemplateOptionDto(it.id, it.name) },
+        visitStatuses = VisitStatus.entries.map { OptionDto(it.name, it.label) },
+        defaultDurationMinutes = settingsRepository.defaultVisitDuration(),
     )
 
     private suspend fun listClients(keyword: String, includeArchived: Boolean) =
@@ -337,23 +356,8 @@ class RemoteApi(
     private inline fun <reified E : Enum<E>> enumOr(name: String, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default
 
-    private fun id(text: String): Long = text.toLongOrNull() ?: throw ApiException(400, "编号不对：$text")
-
-    private fun <T> read(r: HttpRequest, serializer: KSerializer<T>): T = try {
-        json.decodeFromString(serializer, r.bodyText())
-    } catch (e: Exception) {
-        throw ApiException(400, "提交的数据格式不对：${e.message}")
-    }
-
-    private fun <T> ok(serializer: KSerializer<T>, value: T) = HttpResponse.json(json.encodeToString(serializer, value))
-
-    private fun okEmpty() = HttpResponse.json("{}")
-
     private fun deleted(result: DeleteResult) = when (result) {
         DeleteResult.Deleted -> okEmpty()
-        is DeleteResult.Blocked -> error(409, result.reason)
+        is DeleteResult.Blocked -> errorJson(409, result.reason)
     }
-
-    private fun error(status: Int, message: String) =
-        HttpResponse.json(json.encodeToString(ErrorDto.serializer(), ErrorDto(message)), status)
 }

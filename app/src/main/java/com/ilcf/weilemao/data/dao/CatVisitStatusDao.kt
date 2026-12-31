@@ -7,6 +7,13 @@ import androidx.room.Upsert
 import com.ilcf.weilemao.data.entity.CatVisitStatus
 import kotlinx.coroutines.flow.Flow
 
+/** 一张单里的一只猫（电脑网页列表显示"花花、大头"用） */
+data class VisitCatName(
+    val visitId: Long,
+    val catId: Long,
+    val name: String,
+)
+
 @Dao
 interface CatVisitStatusDao {
 
@@ -38,4 +45,16 @@ interface CatVisitStatusDao {
         """,
     )
     fun observeRecentByCat(catId: Long, limit: Int): Flow<List<CatVisitStatus>>
+
+    /** 一批单各有哪几只猫（带猫名）。visitIds 别超过 900 个（SQLite 参数个数有上限），调用方要分段 */
+    @Query(
+        """
+        SELECT s.visitId AS visitId, c.id AS catId, c.name AS name
+        FROM cat_visit_status s
+        INNER JOIN cats c ON c.id = s.catId
+        WHERE s.visitId IN (:visitIds)
+        ORDER BY s.visitId, c.name
+        """,
+    )
+    suspend fun getCatNames(visitIds: List<Long>): List<VisitCatName>
 }

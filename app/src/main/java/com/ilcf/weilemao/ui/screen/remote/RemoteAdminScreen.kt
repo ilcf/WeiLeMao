@@ -33,7 +33,7 @@ import com.ilcf.weilemao.ui.components.HintText
 import com.ilcf.weilemao.util.SystemActions
 
 /**
- * 电脑管理：手机开一个小网页服务，电脑浏览器打开地址就能管理客户、地址、猫。
+ * 电脑管理：手机开一个小网页服务，电脑浏览器打开地址就能管理客户、地址、猫和上门单。
  * 只在这个页面开着时运行，屏幕保持常亮；离开页面或 10 分钟没操作自动关闭。
  */
 @Composable
@@ -50,6 +50,10 @@ fun RemoteAdminScreen(onBack: () -> Unit) {
                 catDao = container.catDao,
                 checklistDao = container.checklistDao,
                 photoStorage = container.photoStorage,
+                settingsRepository = container.settingsRepository,
+                visitRepository = container.visitRepository,
+                visitDao = container.visitDao,
+                statusDao = container.catVisitStatusDao,
             ),
             crashLogger = container.crashLogger,
         )
@@ -75,7 +79,7 @@ fun RemoteAdminScreen(onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            HintText("在电脑浏览器里管理客户、地址和猫咪资料（包括上传猫咪照片）。电脑上改完，手机上马上就能看到。")
+            HintText("在电脑浏览器里管理客户、地址、猫咪资料（包括上传猫咪照片）和上门单（月历、新建、批量排期）。电脑上改完，手机上马上就能看到，提醒也会自动跟着变。")
 
             val url = viewModel.url
             if (viewModel.running && url != null) {

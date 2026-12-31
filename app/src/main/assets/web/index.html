@@ -9,10 +9,15 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="logo">🐱</span> 喂了猫 · 电脑管理</div>
+    <nav class="tabs" aria-label="切换">
+      <button id="tabVisits" class="tab" type="button">上门单</button>
+      <button id="tabClients" class="tab" type="button">客户</button>
+    </nav>
     <div class="topbar-note">数据在手机上，这里改完手机马上能看到。用完记得在手机上点「关闭」。</div>
   </header>
 
-  <div class="layout">
+  <!-- 客户（第一批） -->
+  <div id="clientsView" class="layout" hidden>
     <aside class="sidebar">
       <div class="sidebar-tools">
         <input id="search" type="search" placeholder="搜索称呼、手机号、猫名" autocomplete="off">
@@ -27,9 +32,42 @@
     </main>
   </div>
 
+  <!-- 上门单（第二批）：左边月历，右边当天清单 -->
+  <div id="visitsView" class="vlayout" hidden>
+    <main class="vmain">
+      <div class="vtop">
+        <h1 id="vTitle">&nbsp;<small id="vSub"></small></h1>
+        <div class="vnav">
+          <button id="vPrev" class="btn icon" type="button" aria-label="上个月" title="上个月（←）">‹</button>
+          <button id="vToday" class="btn" type="button" title="回到今天（T）">今天</button>
+          <button id="vNext" class="btn icon" type="button" aria-label="下个月" title="下个月（→）">›</button>
+        </div>
+        <button id="vBatch" class="btn" type="button">批量排期</button>
+        <button id="vNew" class="btn primary" type="button" title="新建（N）">＋ 新建上门单</button>
+      </div>
+      <div class="dow" id="vDow"></div>
+      <div class="month" id="vGrid"></div>
+      <div class="legend">
+        <span><i class="dot st-PENDING"></i>待上门</span>
+        <span><i class="dot st-IN_PROGRESS"></i>进行中</span>
+        <span><i class="dot st-COMPLETED"></i>已完成</span>
+        <span><i class="dot st-CANCELLED"></i>已取消</span>
+        <span class="lg-conflict">⚠ 时间冲突</span>
+        <span class="lg-tip">单击日期看当天，双击日期直接在那天新建</span>
+      </div>
+    </main>
+    <aside class="vside">
+      <div class="big" id="vBig"></div>
+      <div id="vDayInfo" class="day-info"></div>
+      <ul class="vitems" id="vItems"></ul>
+      <button id="vAddDay" class="btn block" type="button">＋ 给这天加一单</button>
+    </aside>
+  </div>
+
   <dialog id="dialog"></dialog>
   <div id="toast" class="toast" hidden></div>
 
   <script src="/app.js"></script>
+  <script src="/visits.js"></script>
 </body>
 </html>

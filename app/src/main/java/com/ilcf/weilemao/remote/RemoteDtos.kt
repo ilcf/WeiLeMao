@@ -21,6 +21,10 @@ data class MetaDto(
     val genders: List<OptionDto>,
     val personalityTags: List<OptionDto>,
     val templates: List<TemplateOptionDto>,
+    /** 上门单状态：PENDING/IN_PROGRESS/COMPLETED/CANCELLED 和中文 */
+    val visitStatuses: List<OptionDto>,
+    /** 设置里的默认上门时长（分钟），新建上门单时用 */
+    val defaultDurationMinutes: Int,
 )
 
 @Serializable
@@ -126,3 +130,112 @@ data class ArchiveDto(val archived: Boolean)
 
 @Serializable
 data class ErrorDto(val error: String)
+
+// ———————————————— 上门单（第二批） ————————————————
+// 日期一律 "2027-01-28"，时间一律 "09:00"，时间点 "2027-01-28T09:00"（都是手机本地时间）
+
+/** 日历和当天列表里的一张单 */
+@Serializable
+data class VisitItemDto(
+    val id: Long,
+    val clientId: Long,
+    val clientName: String,
+    val addressId: Long,
+    val addressLabel: String,
+    val date: String,
+    val time: String,
+    val endTime: String,
+    val durationMinutes: Int,
+    val status: String,
+    val statusLabel: String,
+    /** 这张单的猫，顿号分隔 */
+    val catNames: String,
+    val seriesId: String?,
+    val note: String,
+    /** 和别的单时间重叠（已取消的不算） */
+    val conflict: Boolean,
+)
+
+/** 点开一张单看到的内容 */
+@Serializable
+data class VisitDetailDto(
+    val visit: VisitItemDto,
+    val catIds: List<Long>,
+    val templateId: Long?,
+    val templateName: String?,
+    /** 实际到达、离开时间（"1月28日 09:05"），没有就是 null */
+    val arrivedAt: String?,
+    val departedAt: String?,
+    /** 同一批里还没上门的张数（不是批量排期的单为 0） */
+    val seriesPendingCount: Int,
+    /** 同一批里还没上门的单用到的时间点，如 ["09:00","18:00"] */
+    val seriesTimes: List<String>,
+)
+
+/** 网页提交的一张单。id = 0 是新建，否则是修改（只有待上门的能改） */
+@Serializable
+data class VisitInDto(
+    val id: Long = 0,
+    val clientId: Long,
+    val addressId: Long,
+    val catIds: List<Long> = emptyList(),
+    val templateId: Long? = null,
+    val date: String,
+    val time: String,
+    val durationMinutes: Int,
+    val note: String = "",
+)
+
+/** 批量排期：先让手机算出有哪些时间点 */
+@Serializable
+data class ScheduleInDto(
+    val startDate: String,
+    val endDate: String,
+    val everyNDays: Int = 1,
+    val times: List<String>,
+)
+
+@Serializable
+data class ScheduleDto(
+    val starts: List<String>,
+    /** 超过上限被截断了 */
+    val limited: Boolean,
+    val max: Int,
+)
+
+/** 批量排期：确认后提交（网页上去掉的时间点已经不在 starts 里了） */
+@Serializable
+data class BatchInDto(
+    val clientId: Long,
+    val addressId: Long,
+    val catIds: List<Long> = emptyList(),
+    val templateId: Long? = null,
+    val durationMinutes: Int,
+    val note: String = "",
+    val starts: List<String>,
+)
+
+/** 检查这些时间点和已有的单冲不冲突。excludeId：改单时排除自己 */
+@Serializable
+data class ConflictCheckInDto(
+    val starts: List<String>,
+    val durationMinutes: Int,
+    val excludeId: Long? = null,
+)
+
+/** 有冲突的时间点，和它撞上的单（"09:00–10:00 张三"） */
+@Serializable
+data class ConflictDto(
+    val start: String,
+    val with: List<String>,
+)
+
+/** 整批改时间。fromTime 为空 = 这一批全部改 */
+@Serializable
+data class SeriesTimeInDto(
+    val fromTime: String? = null,
+    val newTime: String,
+)
+
+@Serializable
+data class CountDto(val count: Int)

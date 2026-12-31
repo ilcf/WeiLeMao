@@ -1,5 +1,6 @@
 /*
- * 喂了猫 · 电脑管理（第一批：客户、地址、猫咪）
+ * 喂了猫 · 电脑管理
+ * 这个文件：和手机通信、小工具、客户/地址/猫咪（第一批）。上门单在 visits.js（第二批）。
  *
  * 纯 JavaScript，没有任何框架和外部文件：整个页面由手机上的「喂了猫」提供，不需要联网。
  * 所有数据都在手机上，这里只是通过 /api/... 读写。
@@ -209,7 +210,11 @@ function clientSection(client) {
   return el('section', { class: 'section' },
     el('div', { class: 'section-head' },
       el('h2', null, isNew ? '新建客户' : client.name,
-        !isNew && client.isArchived ? el('span', { class: 'badge' }, '已归档') : null)),
+        !isNew && client.isArchived ? el('span', { class: 'badge' }, '已归档') : null),
+      // 直接给这个客户排单（上门单页的新建弹窗，客户已选好）
+      !isNew && !client.isArchived ? el('div', { class: 'head-actions' },
+        el('button', { class: 'btn small', type: 'button', onclick: () => openVisitFromClient(client.id, false) }, '＋ 排一单'),
+        el('button', { class: 'btn small', type: 'button', onclick: () => openVisitFromClient(client.id, true) }, '批量排期')) : null),
     form);
 }
 
@@ -557,7 +562,7 @@ async function start() {
   const meta = await run(() => api('GET', '/api/meta'));
   if (!meta) {
     $('#main').replaceChildren(el('div', { class: 'empty' }, '连不上手机。请确认手机上「电脑管理」已开启，然后刷新这个页面。'));
-    return;
+    return false;
   }
   state.meta = meta;
 
@@ -576,6 +581,8 @@ async function start() {
   });
 
   await loadClients();
+  return true;
 }
 
-start();
+/** visits.js 等它：手机连上、选项拿到了再画月历 */
+const ready = start();
