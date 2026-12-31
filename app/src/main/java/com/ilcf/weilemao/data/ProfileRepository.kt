@@ -152,6 +152,31 @@ class ProfileRepository(
         return catId
     }
 
+    // —— 猫咪照片（电脑管理页用：一张一张加、删、设头像） ——
+
+    /** 给猫加一张照片，排在最后。返回照片 id */
+    suspend fun addCatPhoto(catId: Long, relativePath: String): Long {
+        val time = now()
+        val nextOrder = (catDao.getPhotos(catId).maxOfOrNull { it.sortOrder } ?: -1) + 1
+        return catDao.insertPhoto(
+            CatPhoto(catId = catId, filePath = relativePath, sortOrder = nextOrder, createdAt = time, updatedAt = time),
+        )
+    }
+
+    suspend fun deleteCatPhoto(photoId: Long) {
+        val photo = catDao.getPhotoById(photoId) ?: return
+        catDao.deletePhoto(photo)
+        photoStorage.delete(photo.filePath)
+    }
+
+    /** 设为头像 = 排到第一张，其他的顺序往后挪 */
+    suspend fun makeCatPhotoPrimary(photoId: Long) {
+        val photo = catDao.getPhotoById(photoId) ?: return
+        val time = now()
+        val ordered = listOf(photo) + catDao.getPhotos(photo.catId).filter { it.id != photoId }
+        catDao.updatePhotos(ordered.mapIndexed { index, p -> p.copy(sortOrder = index, updatedAt = time) })
+    }
+
     suspend fun deleteCat(catId: Long): DeleteResult {
         val cat = catDao.getById(catId) ?: return DeleteResult.Deleted
         val photos = catDao.getPhotos(catId)

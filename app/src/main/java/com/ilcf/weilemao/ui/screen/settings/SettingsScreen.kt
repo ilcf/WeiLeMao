@@ -57,6 +57,7 @@ fun SettingsScreen(
     onOpenTemplates: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenPhotos: () -> Unit,
+    onOpenRemote: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: SettingsViewModel = viewModel {
@@ -218,6 +219,25 @@ fun SettingsScreen(
                         Text("备份与恢复", style = MaterialTheme.typography.titleMedium)
                         Text(
                             text = lastBackupAt?.let { "上次备份：${TimeFormat.full(it)}" } ?: "还没备份过",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+                }
+            }
+
+            Card(onClick = onOpenRemote, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .heightIn(min = 40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("电脑管理", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "在电脑浏览器里管理客户、地址和猫咪（手机电脑连同一个 WiFi）",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

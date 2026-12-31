@@ -2,13 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        不申请 INTERNET 权限：App 完全离线。
+        网络权限只用于「电脑管理」：手机在局域网（同一个 WiFi）里开一个小网页服务，
+        只在那个页面开着时运行。App 不访问互联网、不上传任何数据。
 
         allowBackup="false"：不走系统自带的云备份。
         门锁密码这类数据不该被系统悄悄传到别处，我们在阶段 5 自己做 zip 备份。
     -->
     <!-- 阶段 4：水印相机、到达打卡定位。都是用到时才弹窗申请，拒绝了也不影响其他功能 -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- 电脑管理（局域网网页服务）要用 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

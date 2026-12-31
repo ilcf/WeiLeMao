@@ -98,3 +98,9 @@ data object BackupRoute
 /** 照片管理：App 里所有上门照片，批量存相册 / 删除 */
 @Serializable
 data object PhotoManagerRoute
+
+// —— 阶段 6：电脑管理 ——
+
+/** 电脑管理：手机开小网页服务，电脑浏览器访问 */
+@Serializable
+data object RemoteAdminRoute

@@ -38,6 +38,7 @@ import com.ilcf.weilemao.R
 import com.ilcf.weilemao.ui.screen.address.AddressEditScreen
 import com.ilcf.weilemao.ui.screen.backup.BackupScreen
 import com.ilcf.weilemao.ui.screen.photos.PhotoManagerScreen
+import com.ilcf.weilemao.ui.screen.remote.RemoteAdminScreen
 import com.ilcf.weilemao.util.PermissionStatus
 import com.ilcf.weilemao.util.SystemActions
 import com.ilcf.weilemao.ui.screen.camera.WatermarkCameraScreen
@@ -190,7 +191,12 @@ fun AppRoot(
                     onOpenTemplates = { navController.navigate(TemplateListRoute) },
                     onOpenBackup = { navController.navigate(BackupRoute) },
                     onOpenPhotos = { navController.navigate(PhotoManagerRoute) },
+                    onOpenRemote = { navController.navigate(RemoteAdminRoute) },
                 )
+            }
+
+            composable<RemoteAdminRoute> {
+                RemoteAdminScreen(onBack = { navController.popBackStack() })
             }
 
             composable<PhotoManagerRoute> {

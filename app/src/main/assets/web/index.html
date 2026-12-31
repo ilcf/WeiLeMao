@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>喂了猫 · 电脑管理</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">🐱</span> 喂了猫 · 电脑管理</div>
+    <div class="topbar-note">数据在手机上，这里改完手机马上能看到。用完记得在手机上点「关闭」。</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-tools">
+        <input id="search" type="search" placeholder="搜索称呼、手机号、猫名" autocomplete="off">
+        <label class="check"><input id="showArchived" type="checkbox"> 显示已归档</label>
+        <button id="newClient" class="btn primary block">＋ 新建客户</button>
+      </div>
+      <ul id="clientList" class="client-list"></ul>
+    </aside>
+
+    <main id="main" class="main">
+      <div class="empty">左边选一个客户，或者点「新建客户」</div>
+    </main>
+  </div>
+
+  <dialog id="dialog"></dialog>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

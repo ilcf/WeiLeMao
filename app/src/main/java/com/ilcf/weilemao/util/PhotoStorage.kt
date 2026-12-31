@@ -47,6 +47,20 @@ class PhotoStorage(private val context: Context) {
         saveJpeg(bitmap, CAT_PHOTO_DIR)
     }
 
+    /**
+     * 电脑网页上传的猫咪照片（原始字节）→ 先写成临时文件，再走和手机相册导入一样的流程
+     * （按 EXIF 转正、缩小、压缩）。返回相对路径；不是图片就返回 null。
+     */
+    suspend fun importCatPhotoBytes(bytes: ByteArray): String? = withContext(Dispatchers.IO) {
+        val temp = File(context.cacheDir, "upload_${System.nanoTime()}.img")
+        try {
+            temp.writeBytes(bytes)
+            importCatPhoto(Uri.fromFile(temp))
+        } finally {
+            temp.delete()
+        }
+    }
+
     // —— 上门照片（带水印） ——
 
     /**

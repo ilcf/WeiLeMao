@@ -61,6 +61,9 @@ interface CatDao {
     @Query("SELECT * FROM cat_photos WHERE catId = :catId ORDER BY sortOrder, id")
     suspend fun getPhotos(catId: Long): List<CatPhoto>
 
+    @Query("SELECT * FROM cat_photos WHERE id = :id")
+    suspend fun getPhotoById(id: Long): CatPhoto?
+
     /** 某客户名下所有猫的照片（客户详情页取头像用） */
     @Query(
         """

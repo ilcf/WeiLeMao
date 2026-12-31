@@ -1,0 +1,167 @@
+/* 喂了猫 · 电脑管理 —— 颜色和手机 App 一致（橘色） */
+:root {
+  --primary: #e8772e;
+  --primary-dark: #c75f1a;
+  --primary-soft: #fdeee3;
+  --text: #2b2b2b;
+  --muted: #777;
+  --line: #e6e1dc;
+  --bg: #faf8f6;
+  --card: #fff;
+  --danger: #c62828;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 24px;
+  background: var(--primary);
+  color: #fff;
+}
+.brand { font-size: 18px; font-weight: 600; white-space: nowrap; }
+.logo { margin-right: 4px; }
+.topbar-note { font-size: 13px; opacity: .9; }
+
+.layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  height: calc(100vh - 50px);
+}
+
+/* —— 左边客户列表 —— */
+.sidebar {
+  border-right: 1px solid var(--line);
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sidebar-tools { padding: 16px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
+.client-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.client-list li {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.client-list li:hover { background: var(--bg); }
+.client-list li.active { background: var(--primary-soft); border-left: 3px solid var(--primary); padding-left: 13px; }
+.client-list li.archived .name { color: var(--muted); }
+.client-list .name { font-weight: 600; }
+.client-list .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.client-list .empty-list { color: var(--muted); cursor: default; }
+
+/* —— 右边内容 —— */
+.main { overflow-y: auto; padding: 24px 32px 64px; }
+.empty { color: var(--muted); margin-top: 80px; text-align: center; font-size: 15px; }
+
+.section { margin-bottom: 28px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.section-head h2 { margin: 0; font-size: 17px; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+
+.badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #eee; color: var(--muted); margin-left: 8px; font-weight: normal; }
+.badge.warn { background: #fff3e0; color: #b45309; }
+
+/* —— 表单 —— */
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+.form-grid .full { grid-column: 1 / -1; }
+.field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.field label .req { color: var(--danger); }
+.field .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+input[type=text], input[type=search], input[type=password], select, textarea {
+  width: 100%;
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+textarea { min-height: 72px; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.form-subtitle { grid-column: 1 / -1; font-weight: 600; margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line); }
+
+.actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.actions .spacer { flex: 1; }
+
+/* —— 按钮 —— */
+.btn {
+  font: inherit;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--primary); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-dark); }
+.btn.danger { color: var(--danger); }
+.btn.danger:hover { border-color: var(--danger); }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.btn.block { width: 100%; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* —— 地址、猫咪卡片 —— */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.card .title { font-weight: 600; font-size: 15px; }
+.card .line { color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+.card .card-actions { display: flex; gap: 8px; margin-top: 8px; }
+.card.inactive { opacity: .6; }
+.cat-head { display: flex; gap: 12px; align-items: center; }
+.avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: var(--primary-soft); display: flex; align-items: center; justify-content: center; font-size: 26px; flex-shrink: 0; }
+.none-yet { color: var(--muted); padding: 16px; border: 1px dashed var(--line); border-radius: var(--radius); text-align: center; }
+
+/* —— 弹窗 —— */
+dialog {
+  border: none;
+  border-radius: 14px;
+  padding: 0;
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, .25);
+}
+dialog::backdrop { background: rgba(0, 0, 0, .35); }
+.dialog-head { padding: 16px 24px; border-bottom: 1px solid var(--line); font-size: 17px; font-weight: 600; }
+.dialog-body { padding: 20px 24px; overflow-y: auto; max-height: calc(90vh - 130px); }
+.dialog-foot { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; }
+
+/* —— 猫咪照片 —— */
+.photos { display: flex; flex-wrap: wrap; gap: 10px; }
+.photo { position: relative; width: 120px; }
+.photo img { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; display: block; border: 1px solid var(--line); }
+.photo .tag { position: absolute; top: 6px; left: 6px; background: var(--primary); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 6px; }
+.photo .photo-actions { display: flex; gap: 4px; margin-top: 4px; }
+.photo .photo-actions .btn { flex: 1; padding: 3px 0; font-size: 12px; }
+
+/* —— 提示条 —— */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  background: #333;
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  max-width: 80vw;
+  white-space: pre-wrap;
+  z-index: 10;
+}
+.toast.error { background: var(--danger); }
