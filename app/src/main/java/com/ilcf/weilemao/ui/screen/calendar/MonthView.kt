@@ -37,7 +37,6 @@ import com.kizitonwose.calendar.compose.rememberCalendarState
 import com.kizitonwose.calendar.core.CalendarDay
 import com.kizitonwose.calendar.core.DayPosition
 import com.kizitonwose.calendar.core.daysOfWeek
-import com.kizitonwose.calendar.core.firstDayOfWeekFromLocale
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -56,7 +55,8 @@ fun MonthView(
     onVisibleMonthChanged: (YearMonth) -> Unit,
     onOpenVisit: (Long) -> Unit,
 ) {
-    val firstDayOfWeek = firstDayOfWeekFromLocale()
+    // 固定周一开头（和周条一致），不跟随手机地区设置
+    val firstDayOfWeek = TimeFormat.firstDayOfWeek()
     val state = rememberCalendarState(
         startMonth = YearMonth.now().minusMonths(12),
         endMonth = YearMonth.now().plusMonths(24),

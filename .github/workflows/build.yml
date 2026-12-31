@@ -1,11 +1,12 @@
-# 每次推送到 main 分支，自动编译出签好名的 APK。
+# 每次推送到 main 或 dev 分支，自动编译出签好名的 APK。
+# main = 稳定版（装到朋友手机上的）；dev = 开发中的新功能（只装到自己的测试手机）。
 # 编译结果在 GitHub 仓库页面 → Actions → 点进最新一次运行 → 页面底部 Artifacts 下载。
 
 name: 编译 APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
   workflow_dispatch:        # 允许在 Actions 页面手动点"Run workflow"
 
 permissions:
@@ -62,12 +63,12 @@ jobs:
       - name: 整理 APK 文件名
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/weilemao-build${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "out/weilemao-${{ github.ref_name }}-build${{ github.run_number }}.apk"
 
       - name: 上传 APK
         uses: actions/upload-artifact@v5
         with:
-          name: weilemao-build${{ github.run_number }}
+          name: weilemao-${{ github.ref_name }}-build${{ github.run_number }}
           path: out/*.apk
           retention-days: 30
 
